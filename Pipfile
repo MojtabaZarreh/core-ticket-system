@@ -9,7 +9,6 @@ sqlalchemy = "*"
 alembic = "*"
 uvicorn = "*"
 pyjwt = "*"
-passlib = "*"
 bcrypt = "*"
 pydantic = "*"
 python-dotenv = "*"
@@ -19,6 +18,7 @@ asyncpg = "*"
 psycopg2 = "*"
 pytest = "*"
 pytest-asyncio = "*"
+passlib = {extras = ["bcrypt"], version = "*"}
 
 [dev-packages]
 
