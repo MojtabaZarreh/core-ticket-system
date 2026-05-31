@@ -12,7 +12,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()
-    exp_time = datetime.now(timezone.utc) + timedelta(minutes=30)
+    exp_time = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": exp_time})
     
     encoded_jwt = jwt.encode(
@@ -33,13 +33,14 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
-
+# print(hash_password('39839043cdlm'))
 
 # data = {
-#     "sub": "mojtaba",
-#     "user_id": 1,
-#     "role": "admin"
+#     "sub": "mojtabazarreh",
+#     "user_id": 2,
+#     "role": "user"
 # }
+
 # token = create_access_token(data=data)
 # print(token)
 # print(decode_access_token(token))
