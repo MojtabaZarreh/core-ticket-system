@@ -1,9 +1,16 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
 from schemas.user import UserCreateSchema
-from sqlalchemy import select
+from sqlalchemy import select, delete
 
 class UserRepository:
+    
+    @staticmethod
+    async def get_user_by_username(db: AsyncSession, data: str):
+        username = data
+        result = await db.execute(select(User).where(User.username==username))
+        return result.scalar_one_or_none()
+    
     @staticmethod
     async def create_user(db: AsyncSession, data: UserCreateSchema) -> User:
         username = data.email if data.username is None else data.username
