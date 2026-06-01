@@ -1,15 +1,14 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from database.base import get_db
-from schemas.auth import UserTokenResponse, UserLoginSchema
 from services.auth_service import AuthService
 from services.auth_service import AuthService, InvalidCredentials
 from fastapi import HTTPException
+from database.base import get_db
 
 router = APIRouter(tags=["auth"])
 
 @router.post("/login")
-async def login(db: AsyncSession, username: str, password: str):
+async def login(username: str, password: str, db: AsyncSession = Depends(get_db)):
     try:
         return await AuthService.login(db, username, password)
     except InvalidCredentials:

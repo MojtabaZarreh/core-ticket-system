@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
-from schemas.user import UserCreateSchema, UserResponseSchema
+from schemas.user import UserCreateSchema, UserResponseSchema, UserUpdateSchema, UserUpdateResponseSchema
 from services.user_service import UserService
 from middleware.auth_middleware import get_current_user
 
@@ -13,5 +13,12 @@ async def create_user(data: UserCreateSchema,db: AsyncSession = Depends(get_db))
 
 @router.get("/", response_model=list[UserResponseSchema])
 async def get_all_users(db: AsyncSession = Depends(get_db), current_user = Depends(get_current_user)):
-    print(current_user)
     return await UserService.get_all_users(db=db)
+
+@router.patch("/{user_id}", response_model=UserUpdateResponseSchema)
+async def update_user(user_id: int, data: UserUpdateSchema, db: AsyncSession = Depends(get_db)):
+    result = await UserService.update_user(db=db, data=data, user_id=user_id)
+    return {
+        "detail": "User updated successfully", 
+        "data": result
+        }

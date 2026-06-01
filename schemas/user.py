@@ -19,3 +19,14 @@ class UserResponseSchema(BaseModel):
     role: Optional[str] = "user"
     
     model_config = ConfigDict(from_attributes=True)
+
+class UserUpdateSchema(BaseModel):
+    username: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    password: Optional[str] = None
+    full_name: Optional[str] = None
+    
+class UserUpdateResponseSchema(BaseModel):
+    detail: str
+    data: UserResponseSchema

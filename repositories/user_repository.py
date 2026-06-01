@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
-from schemas.user import UserCreateSchema
+from schemas.user import UserCreateSchema, UserUpdateSchema
 from sqlalchemy import select
 from core.security import hash_password
 
@@ -40,3 +40,23 @@ class UserRepository:
     async def get_all_users(db: AsyncSession) -> list[User]:
         result = await db.execute(select(User))
         return result.scalars().all()
+    
+    @staticmethod
+    async def update_user(db: AsyncSession, user_id: int, data: UserUpdateSchema) -> User | None:
+        result = await db.execute(select(User).where(User.id==user_id))
+        user = result.scalar_one_or_none()
+                
+        if not user:
+            return None
+        
+        update_data = data.model_dump(exclude_unset=True, exclude_none=True)
+        if "password" in update_data:
+            update_data["hashed_password"] = hash_password(update_data.pop("password"))
+        
+        for field, value in update_data.items():
+            setattr(user, field, value)
+            
+        await db.commit()
+        await db.refresh(user)
+        
+        return user
