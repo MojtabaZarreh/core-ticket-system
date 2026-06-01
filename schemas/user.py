@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from typing import Optional
-from uuid import UUID
+
 
 class UserCreateSchema(BaseModel):
     username: str
@@ -11,8 +11,7 @@ class UserCreateSchema(BaseModel):
     role: Optional[str] = "user" 
     
 class UserResponseSchema(BaseModel):
-    id: int
-    uuid: UUID
+    id: int 
     username: str
     email: str
     phone: str

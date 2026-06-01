@@ -31,16 +31,3 @@ def decode_access_token(token: str) -> dict:
     )
     
     return payload
-
-
-# print(hash_password('39839043cdlm'))
-
-# data = {
-#     "sub": "mojtabazarreh",
-#     "user_id": 2,
-#     "role": "user"
-# }
-
-# token = create_access_token(data=data)
-# print(token)
-# print(decode_access_token(token))
