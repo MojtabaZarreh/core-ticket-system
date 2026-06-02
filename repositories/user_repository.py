@@ -19,6 +19,12 @@ class UserRepository:
         return result.scalar_one_or_none()
     
     @staticmethod
+    async def get_user_by_id(db: AsyncSession, data: int):
+        user_id = data
+        result = await db.execute(select(User).where(User.id==user_id))
+        return result.scalar_one_or_none()
+    
+    @staticmethod
     async def create_user(db: AsyncSession, data: UserCreateSchema) -> User:
         username = data.email if data.username is None else data.username
         hashed_password = hash_password(data.password)

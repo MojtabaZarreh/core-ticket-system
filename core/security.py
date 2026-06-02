@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from core.config import settings
 from passlib.hash import pbkdf2_sha256
-
+import secrets
 
 def hash_password(password: str) -> str:
     return pbkdf2_sha256.hash(password)
@@ -22,6 +22,9 @@ def create_access_token(data: dict) -> str:
     )
     
     return encoded_jwt
+
+def create_refresh_token() -> str:
+    return secrets.token_urlsafe(64)
 
 def decode_access_token(token: str) -> dict:
     payload = jwt.decode(

@@ -12,7 +12,7 @@ async def create_user(data: UserCreateSchema,db: AsyncSession = Depends(get_db))
     return await UserService.create_user(db=db, data=data)  
 
 @router.get("/", response_model=list[UserResponseSchema])
-async def get_all_users(db: AsyncSession = Depends(get_db), current_user = Depends(get_current_user)):
+async def get_all_users(db: AsyncSession = Depends(get_db), current_user: UserResponseSchema = Depends(get_current_user)):
     return await UserService.get_all_users(db=db)
 
 @router.patch("/{user_id}", response_model=UserUpdateResponseSchema)

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import context
 from core.config import settings
 from models.base import Base
+from models.token import RefreshToken
 from sqlalchemy.pool import NullPool
 
 config = context.config

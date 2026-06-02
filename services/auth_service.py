@@ -1,6 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from repositories.user_repository import UserRepository
-from core.security import verify_password, create_access_token
+from repositories.token_repository import TokenRepository
+from core.security import verify_password, create_access_token, create_refresh_token
+from datetime import datetime
 
 class InvalidCredentials(Exception):
     pass
@@ -16,11 +18,46 @@ class AuthService:
         if not verify_password(password, user.hashed_password):
             raise InvalidCredentials()
 
-        token = create_access_token(
+        access_token = create_access_token(
             {
                 "id": user.id,
                 "sub": user.uuid
             }
         )
-
-        return {"access_token": token}
+        
+        raw_token = create_refresh_token()
+        refresh_token = await TokenRepository.generate_refresh_token(db=db, token=raw_token, user_id=user.id)
+        
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token.token
+        }
+        
+    @staticmethod
+    async def refresh(db: AsyncSession, refresh_token: str):
+        db_refresh_token  = await TokenRepository.get_refresh_token(db=db, token=refresh_token)
+        
+        if db_refresh_token is None:
+            raise InvalidCredentials()
+        
+        if db_refresh_token.expires_at < datetime.utcnow():
+            await TokenRepository.delete_refresh_token(db=db, token=db_refresh_token.token)
+            raise InvalidCredentials()
+        
+        await TokenRepository.delete_refresh_token(db=db, token=db_refresh_token.token)
+        token = create_refresh_token()
+        new_refresh_token = await TokenRepository.generate_refresh_token(db=db, token=token, user_id=db_refresh_token.user_id)
+    
+        user = await UserRepository.get_user_by_id(db=db, data=db_refresh_token.user_id)
+        if user is None:
+            raise InvalidCredentials()
+        
+        access_token  = create_access_token({
+            "id": user.id,
+            "sub": user.uuid
+        })
+        
+        return {
+            "access_token": access_token,
+            "refresh_token": new_refresh_token.token
+        }
