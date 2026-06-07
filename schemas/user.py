@@ -30,3 +30,7 @@ class UserUpdateSchema(BaseModel):
 class UserUpdateResponseSchema(BaseModel):
     detail: str
     data: UserResponseSchema
+    
+class UserCreateResponseSchema(BaseModel):
+    detail: str
+    data: UserResponseSchema

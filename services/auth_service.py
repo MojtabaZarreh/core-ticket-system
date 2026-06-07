@@ -5,7 +5,7 @@ from core.security import verify_password, create_access_token, create_refresh_t
 from datetime import datetime
 from sqlalchemy import update
 from models.token import RefreshToken
-from datetime import datetime,timezone
+from datetime import datetime
 
 class InvalidCredentials(Exception):
     pass
