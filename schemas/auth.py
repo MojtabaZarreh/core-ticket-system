@@ -14,3 +14,7 @@ class UserLoginSchema(BaseModel):
 class UserTokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    
+class UserLogoutSchema(BaseModel):
+    access_token: str
+    refresh_token: str

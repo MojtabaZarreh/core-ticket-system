@@ -1,5 +1,7 @@
+from unittest import result
+
 from sqlalchemy.ext.asyncio import AsyncSession
-from models.token import RefreshToken
+from models.token import RefreshToken, BlackListedToken
 from sqlalchemy import select
 
 class TokenRepository:
@@ -24,3 +26,15 @@ class TokenRepository:
         if refresh_token:
             await db.delete(refresh_token)
             await db.commit()
+    
+    @staticmethod
+    async def block_access_token(db: AsyncSession, token: str):
+        blacklisted_token = BlackListedToken(token=token)
+        db.add(blacklisted_token)
+        await db.commit()
+        await db.refresh(blacklisted_token)
+        
+    @staticmethod
+    async def is_token_blacklisted(db: AsyncSession, token: str):
+        result = await db.execute(select(BlackListedToken).where(BlackListedToken.token==token))
+        return result.scalar()

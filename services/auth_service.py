@@ -3,11 +3,15 @@ from repositories.user_repository import UserRepository
 from repositories.token_repository import TokenRepository
 from core.security import verify_password, create_access_token, create_refresh_token
 from datetime import datetime
+from sqlalchemy import update
+from models.token import RefreshToken
+from datetime import datetime,timezone
 
 class InvalidCredentials(Exception):
     pass
 
 class AuthService:
+    
     @staticmethod
     async def login(db: AsyncSession, username: str, password: str):
         user = await UserRepository.get_user_by_username(db, username)
@@ -32,32 +36,39 @@ class AuthService:
             "access_token": access_token,
             "refresh_token": refresh_token.token
         }
-        
+
     @staticmethod
-    async def refresh(db: AsyncSession, refresh_token: str):
-        db_refresh_token  = await TokenRepository.get_refresh_token(db=db, token=refresh_token)
-        
+    async def refresh(db:AsyncSession,refresh_token:str):
+        db_refresh_token=await TokenRepository.get_refresh_token(db=db,token=refresh_token)
         if db_refresh_token is None:
             raise InvalidCredentials()
         
         if db_refresh_token.expires_at < datetime.utcnow():
-            await TokenRepository.delete_refresh_token(db=db, token=db_refresh_token.token)
             raise InvalidCredentials()
-        
-        await TokenRepository.delete_refresh_token(db=db, token=db_refresh_token.token)
-        token = create_refresh_token()
-        new_refresh_token = await TokenRepository.generate_refresh_token(db=db, token=token, user_id=db_refresh_token.user_id)
-    
-        user = await UserRepository.get_user_by_id(db=db, data=db_refresh_token.user_id)
+
+        stmt=update(RefreshToken).where(RefreshToken.id==db_refresh_token.id,RefreshToken.is_revoked==False).values(is_revoked=True)
+        result=await db.execute(stmt)
+        await db.commit()
+
+        if result.rowcount==0:
+            raise InvalidCredentials()
+
+        token=create_refresh_token()
+        new_refresh_token=await TokenRepository.generate_refresh_token(db=db, token=token, user_id=db_refresh_token.user_id)
+
+        user=await UserRepository.get_user_by_id(db=db,data=db_refresh_token.user_id)
         if user is None:
             raise InvalidCredentials()
-        
-        access_token  = create_access_token({
-            "id": user.id,
-            "sub": user.uuid
-        })
-        
+
+        access_token = create_access_token({"id":user.id,
+                                            "sub":user.uuid})
+
         return {
-            "access_token": access_token,
-            "refresh_token": new_refresh_token.token
-        }
+            "access_token":access_token,
+            "refresh_token":new_refresh_token.token
+            }
+        
+    @staticmethod
+    async def logout(db: AsyncSession, access_token: str, refresh_token: str):
+        await TokenRepository.block_access_token(db=db, token=access_token)
+        await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
