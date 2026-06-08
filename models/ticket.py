@@ -4,7 +4,6 @@ from models.base import Base
 import uuid
 from datetime import datetime
 from models.user import User
-from models.message import Message
 
 class Status:
     OPEN = "open"

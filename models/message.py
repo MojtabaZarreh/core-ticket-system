@@ -3,8 +3,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import Base
 import uuid
 from datetime import datetime
-from models.ticket import Ticket
-from models.user import User
 
 class Message(Base):
     __tablename__ = "messages"
