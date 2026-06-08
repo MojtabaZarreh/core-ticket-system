@@ -2,8 +2,9 @@ from sqlalchemy import String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 from models.base import Base
 import uuid
+from datetime import datetime
 
-class Role():
+class Role:
     ADMIN = "admin"
     USER = "user"
     AGENT = "agent"
@@ -20,6 +21,10 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default=Role.USER)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-        
-#alembic revision --autogenerate -m "Create full_name column in users table"
+    joined_at: Mapped[datetime] = mapped_column(default=lambda: datetime.utcnow())
+    
+    
+#alembic revision --autogenerate -m "add ticket and message tabels"
 #alembic upgrade head
+
+#git commit -m "add ticket and message models and run migration"
