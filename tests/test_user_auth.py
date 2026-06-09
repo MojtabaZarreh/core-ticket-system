@@ -6,7 +6,7 @@ from services.auth_service import AuthService
 
 
 def test_token_with_mock_settings(monkeypatch):
-    monkeypatch.setattr(security.settings, "SECRET_KEY", "test-secret")
+    monkeypatch.setattr(security.settings, "SECRET_KEY", "my_super_secret_key_for_testing_123456789")
     monkeypatch.setattr(security.settings, "ALGORITHM", "HS256")
     monkeypatch.setattr(security.settings, "ACCESS_TOKEN_EXPIRE_MINUTES", 10)
 
