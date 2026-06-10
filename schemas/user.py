@@ -17,6 +17,7 @@ class UserResponseSchema(BaseModel):
     phone: str
     full_name: Optional[str] = None
     role: str
+    is_active: bool
     
     model_config = ConfigDict(from_attributes=True)
     

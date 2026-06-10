@@ -19,3 +19,7 @@ class UserService:
     @staticmethod
     async def get_user_profile(db: AsyncSession, user_uuid: str):
         return await UserRepository.get_user_by_uuid(db=db, data=user_uuid)
+    
+    @staticmethod
+    async def deactivate_user(db: AsyncSession, user_uuid: str):
+        return await UserRepository.deactivate_user(db=db, user_uuid=user_uuid)

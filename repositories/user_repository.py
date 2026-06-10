@@ -66,3 +66,20 @@ class UserRepository:
         await db.refresh(user)
         
         return user
+    
+    @staticmethod
+    async def deactivate_user(db: AsyncSession, user_uuid: str):
+        result = await db.execute(select(User).where(User.uuid==user_uuid))
+        user = result.scalar_one_or_none()
+        
+        if not user:
+            return None
+        
+        if user.is_active:
+            user.is_active = False
+    
+            await db.commit()
+            await db.refresh(user)
+        
+        return user
+        
