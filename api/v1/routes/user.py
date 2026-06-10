@@ -8,25 +8,32 @@ from models.user import Role
 
 router = APIRouter(tags=["users"])
 
+@router.get("/", response_model=list[UserResponseSchema])
+async def get_all_users(db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
+    return await UserService.get_all_users(db=db)
+
+@router.get("/{user_uuid}", response_model=UserResponseSchema)
+async def get_user_profile(user_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):
+    if current_user.uuid != user_uuid:
+        raise HTTPException(status_code=403, detail="You do not have access to view another user's profile")
+    
+    return await UserService.get_user_profile(db=db, user_uuid=user_uuid)
+
 @router.post("/", response_model=UserCreateResponseSchema)
-async def create_user(data: UserCreateSchema, db: AsyncSession = Depends(get_db)):
+async def create_user(data: UserCreateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     result = await UserService.create_user(db=db, data=data)
+    
     return {
         "detail": "User created successfully",
         "data": result
     }
 
-@router.get("/", response_model=list[UserResponseSchema])
-async def get_all_users(db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
-    return await UserService.get_all_users(db=db)
-
-@router.patch("/{user_id}", response_model=UserUpdateResponseSchema)
-async def update_user(user_id: int, data: UserUpdateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):
-    
-    if current_user.id != user_id and current_user.role != Role.ADMIN:
+@router.patch("/{user_uuid}", response_model=UserUpdateResponseSchema)
+async def update_user(user_uuid: str, data: UserUpdateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):
+    if current_user.uuid != user_uuid and current_user.role != Role.ADMIN:
         raise HTTPException(status_code=403, detail="You are not allowed to update this user")
-
-    result = await UserService.update_user(db=db, data=data, user_id=user_id)
+    
+    result = await UserService.update_user(db=db, data=data, user_uuid=user_uuid)
     return {
         "detail": "User updated successfully", 
         "data": result

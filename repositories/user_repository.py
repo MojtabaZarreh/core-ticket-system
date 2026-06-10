@@ -48,8 +48,8 @@ class UserRepository:
         return result.scalars().all()
     
     @staticmethod
-    async def update_user(db: AsyncSession, user_id: int, data: UserUpdateSchema) -> User | None:
-        result = await db.execute(select(User).where(User.id==user_id))
+    async def update_user(db: AsyncSession, user_uuid: str, data: UserUpdateSchema) -> User | None:
+        result = await db.execute(select(User).where(User.uuid==user_uuid))
         user = result.scalar_one_or_none()
                 
         if not user:

@@ -8,18 +8,18 @@ class UserCreateSchema(BaseModel):
     phone: str
     password: str
     full_name: Optional[str] = None
-    role: Optional[str] = "user" 
+    role: Optional[str] = "user"
     
 class UserResponseSchema(BaseModel):
-    id: int 
+    uuid: str
     username: str
     email: str
     phone: str
     full_name: Optional[str] = None
-    role: Optional[str] = "user"
+    role: str
     
     model_config = ConfigDict(from_attributes=True)
-
+    
 class UserUpdateSchema(BaseModel):
     username: Optional[str] = None
     email: Optional[str] = None
