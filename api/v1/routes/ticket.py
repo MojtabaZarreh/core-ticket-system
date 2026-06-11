@@ -10,4 +10,8 @@ router = APIRouter(tags=["tickets"])
 
 @router.post("/", response_model=TicketResponseSchema)
 async def create_ticket(data: TicketCreateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.USER))):
-    return await TicketService.create_ticket(db=db, data=data, current_user=current_user)
+    result = await TicketService.create_ticket(db=db, data=data, current_user=current_user)
+    return {
+        "detail": "Ticket created successfully",
+        "data": result
+    }

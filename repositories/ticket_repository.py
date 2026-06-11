@@ -9,9 +9,7 @@ class TicketRepository:
         ticket = Ticket(
             subject=data["subject"],
             priority=data["priority"],
-            status=data["status"],
-            user_id=data["user_id"],
-            assigned_agent_id=data["assigned_agent_id"],
+            user_id=data["user_id"]
         )
         db.add(ticket)
         await db.commit()

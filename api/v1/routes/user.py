@@ -39,7 +39,7 @@ async def update_user(user_uuid: str, data: UserUpdateSchema, db: AsyncSession =
         "data": result
     }
     
-@router.get("/du/{user_uuid}", response_model=UserUpdateResponseSchema)
+@router.post("/deactivate/{user_uuid}", response_model=UserUpdateResponseSchema)
 async def deactivate_user(user_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     result = await UserService.deactivate_user(db=db, user_uuid=user_uuid)
     return {

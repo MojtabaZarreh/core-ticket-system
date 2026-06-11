@@ -1,8 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from repositories.ticket_repository import TicketRepository
 from schemas.ticket import TicketCreateSchema
-from json import dump
-
 
 class TicketService:
     @staticmethod
