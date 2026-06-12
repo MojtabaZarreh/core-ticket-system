@@ -1,11 +1,12 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.ticket import Ticket
 from schemas.ticket import TicketCreateSchema
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 class TicketRepository:
     @staticmethod
     async def create_ticket(db: AsyncSession, data: TicketCreateSchema) -> Ticket:
-        print(data)
         ticket = Ticket(
             subject=data["subject"],
             priority=data["priority"],
@@ -15,3 +16,11 @@ class TicketRepository:
         await db.commit()
         await db.refresh(ticket)
         return ticket
+    
+    @staticmethod
+    async def get_all_tickets(db: AsyncSession) -> list[Ticket]:
+        stmt = (
+            select(Ticket).options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent))
+        )
+        result = await db.execute(stmt)
+        return result.scalars().all()

@@ -1,7 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from schemas.user import UserResponseSchema
-
+from datetime import datetime
 
 class TicketCreateSchema(BaseModel):
     subject: str
@@ -15,3 +14,12 @@ class TicketCreateResponse(BaseModel):
 class TicketResponseSchema(BaseModel):
     detail: str
     data: TicketCreateResponse
+    
+class TicketListSchema(BaseModel):
+    uuid: str
+    subject: str
+    priority: str
+    status: str
+    user: str
+    assigned_agent: Optional[str]
+    created_at: datetime

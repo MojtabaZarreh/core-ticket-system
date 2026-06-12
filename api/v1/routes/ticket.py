@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
-from schemas.ticket import TicketCreateSchema, TicketResponseSchema
+from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema
 from services.ticket_service import TicketService
 from dependencies.permissions import require_roles
 from models.user import Role
@@ -15,3 +15,7 @@ async def create_ticket(data: TicketCreateSchema, db: AsyncSession = Depends(get
         "detail": "Ticket created successfully",
         "data": result
     }
+    
+@router.get("/", response_model=list[TicketListSchema])
+async def get_all_tickets(db: AsyncSession = Depends(get_db)):
+    return await TicketService.get_all_tickets(db=db)
