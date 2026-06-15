@@ -1,9 +1,7 @@
 services:
   postgres:
     image: postgres:18
-
     container_name: postgres18
-
     restart: always
 
     environment:
@@ -15,7 +13,7 @@ services:
       - "5432:5432"
 
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
 
 volumes:
   postgres_data:
