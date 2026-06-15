@@ -1,11 +1,10 @@
 from pydantic import BaseModel
 from typing import Optional
-from schemas.user import UserResponseSchema
-
 
 class TicketCreateSchema(BaseModel):
     subject: str
     priority: Optional[str] = "low"
+    content: str
         
 class TicketCreateResponse(BaseModel):
     subject: str
