@@ -1,5 +1,5 @@
 import pytest
-from repositories.user_repository import UserRepository
+from services.user_service import UserService
 from schemas.user import UserCreateSchema
 from models.user import User
 from unittest.mock import AsyncMock, MagicMock
@@ -22,7 +22,7 @@ async def test_create_user(db_session):
         password="v#437398eWRKJHi%^@#ejBDL",
     )
     
-    user = await UserRepository.create_user(db=db_session, data=data)
+    user = await UserService.create_user(db=db_session, data=data)
     
     assert user is not None
     assert user.username == 'mammd'
