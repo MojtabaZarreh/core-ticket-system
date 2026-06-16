@@ -15,6 +15,7 @@ class MessageRepository:
             content=data['content'],
             ticket_id=data['ticket_id'],
             sender_id=data['sender_id'],
+            attachment_files=data['attachment_files']
         )
         db.add(message)
         await db.commit()

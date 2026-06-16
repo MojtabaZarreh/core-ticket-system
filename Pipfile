@@ -1,5 +1,5 @@
 [[source]]
-url = "https://mirror-pypi.runflare.com/simple"
+url = "https://pypi.org/simple"
 verify_ssl = true
 name = "liara"
 
@@ -19,6 +19,7 @@ psycopg2 = "*"
 pytest = "*"
 pytest-asyncio = "*"
 passlib = {extras = ["bcrypt"], version = "*"}
+aiofiles = "*"
 
 [dev-packages]
 
