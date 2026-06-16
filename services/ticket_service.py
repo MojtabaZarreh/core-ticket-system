@@ -34,3 +34,8 @@ class TicketService:
             }
             for t in tickets
         ]
+        
+    @staticmethod
+    async def get_ticket_by_uuid(db: AsyncSession, data: str):
+        ticket = await TicketRepository.get_ticket_by_uuid(db=db, data=data)
+        return ticket

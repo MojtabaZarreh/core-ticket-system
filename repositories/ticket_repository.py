@@ -24,3 +24,12 @@ class TicketRepository:
         )
         result = await db.execute(stmt)
         return result.scalars().all()
+    
+    @staticmethod
+    async def get_ticket_by_uuid(db: AsyncSession, data: str):
+        ticket_uuid = data
+        stmt = (
+            select(Ticket).options(selectinload(Ticket.messages), selectinload(Ticket.user)).where(Ticket.uuid==ticket_uuid)
+        )
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()

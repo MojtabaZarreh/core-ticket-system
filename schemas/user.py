@@ -10,6 +10,13 @@ class UserCreateSchema(BaseModel):
     full_name: Optional[str] = None
     role: Optional[str] = "user"
     
+class UserDetailSchema(BaseModel):
+    id: int
+    full_name: Optional[str] = None
+    username: str
+    role: str
+    email: str
+    
 class UserResponseSchema(BaseModel):
     uuid: str
     username: str

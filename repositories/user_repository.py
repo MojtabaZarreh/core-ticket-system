@@ -14,8 +14,8 @@ class UserRepository:
     
     @staticmethod
     async def get_user_by_uuid(db: AsyncSession, data: str):
-        _uuid = data
-        result = await db.execute(select(User).where(User.uuid==_uuid))
+        user_uuid = data
+        result = await db.execute(select(User).where(User.uuid==user_uuid))
         return result.scalar_one_or_none()
     
     @staticmethod

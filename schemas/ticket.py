@@ -1,6 +1,17 @@
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
+from schemas.message import MessageListSchema
+
+class TicketDetailSchema(BaseModel):
+    uuid: str
+    subject: str
+    priority: str
+    status: str
+    assigned_agent: Optional[str]
+    messages: list[MessageListSchema]
+    created_at: datetime
+    updated_at: datetime
 
 class TicketCreateSchema(BaseModel):
     subject: str
@@ -8,6 +19,7 @@ class TicketCreateSchema(BaseModel):
     content: str
         
 class TicketCreateResponse(BaseModel):
+    uuid: str
     subject: str
     priority: str
     status: str
