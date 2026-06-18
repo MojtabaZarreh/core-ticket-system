@@ -16,7 +16,7 @@ class TicketService:
             if files and len(files) > 0:
                 for f in files:
                     path = await FileStorage.save(file=f)
-                    attachments.append({"filename": f.filename, "path": path})
+                    attachments.append({"filename": f.filename, "path": path.as_posix()})
     
             await MessageRepository.create_message(db=db, data={
                                                     "content": data.content,
