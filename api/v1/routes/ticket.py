@@ -1,16 +1,30 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
 from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema, TicketDetailSchema
 from services.ticket_service import TicketService
 from dependencies.permissions import require_roles
 from models.user import Role
+import json
 
 router = APIRouter(tags=["tickets"])
 
 @router.post("/", response_model=TicketResponseSchema)
-async def create_ticket(data: TicketCreateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.USER))):
-    result = await TicketService.create_ticket(db=db, data=data, current_user=current_user)
+async def create_ticket(
+    content: str = Form(...),
+    subject: str = Form(...),
+    priority: str = Form(...),
+    files: list[UploadFile] = File(default=[]),
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(Role.USER))
+):
+    ticket_data = {
+        "content": content,
+        "subject": subject,
+        "priority": priority
+    }
+    ticket_data = TicketCreateSchema.model_validate(ticket_data)
+    result = await TicketService.create_ticket(db=db, data=ticket_data, files=files, current_user=current_user)
     return {
         "detail": "Ticket created successfully",
         "data": result

@@ -13,8 +13,7 @@ class TicketRepository:
             user_id=data["user_id"]
         )
         db.add(ticket)
-        await db.commit()
-        await db.refresh(ticket)
+        await db.flush()
         return ticket
     
     @staticmethod

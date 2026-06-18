@@ -18,6 +18,5 @@ class MessageRepository:
             attachment_files=data['attachment_files']
         )
         db.add(message)
-        await db.commit()
-        await db.refresh(message)
+        db.flush()
         return message

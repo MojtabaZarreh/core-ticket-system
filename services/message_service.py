@@ -10,15 +10,24 @@ class MessageService:
         
     @staticmethod
     async def create_message(db: AsyncSession, data: MessageCreateSchema, files, current_user):
-        attachments = []
-        for f in files:
-            path = await FileStorage.save(file=f)
-            attachments.append({"filename": f.filename, "path": path})
+        try:
+            attachments = []
+            
+            if files and len(files) > 0:
+                for f in files:
+                    path = await FileStorage.save(file=f)
+                    attachments.append({"filename": f.filename, "path": path})
 
-        message_data = {
-            "content": data["content"],
-            "ticket_id": data["ticket_id"],
-            "sender_id": current_user.id,
-            "attachment_files": attachments
-        }
-        return await MessageRepository.create_message(db=db, data=message_data)
+            message_data = {
+                "content": data.content,
+                "ticket_id": data.ticket_id,
+                "sender_id": current_user.id,
+                "attachment_files": attachments or None
+            }
+            message = await MessageRepository.create_message(db=db, data=message_data)
+            await db.commit()
+            return message
+        except:
+            await db.rollback()
+            raise
+    

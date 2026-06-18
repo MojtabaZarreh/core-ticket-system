@@ -21,6 +21,7 @@ async def create_message(
         "ticket_id": ticket_id,
         "sender_id": current_user.id
     }
+    message_data = MessageCreateSchema.model_validate(message_data)
     result = await MessageService.create_message(db=db, data=message_data, files=files, current_user=current_user)
     return result
 
