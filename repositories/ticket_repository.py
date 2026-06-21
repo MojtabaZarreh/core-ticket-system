@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.ticket import Ticket
-from schemas.ticket import TicketCreateSchema
+from schemas.ticket import TicketCreateSchema, TicketUpdateSchema
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -32,3 +32,30 @@ class TicketRepository:
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
+    
+    @staticmethod
+    async def get_ticket_by_id(db: AsyncSession, data: int):
+        ticket_id = data
+        stmt = (
+            select(Ticket).options(selectinload(Ticket.messages), selectinload(Ticket.user)).where(Ticket.id==ticket_id)
+        )
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()
+    
+    @staticmethod
+    async def update_ticket(db: AsyncSession, ticket_id: id, data: TicketUpdateSchema):
+        result = await db.execute(select(Ticket).where(Ticket.id==ticket_id))
+        ticket = result.scalar_one_or_none()
+        
+        if not ticket:
+            return None
+        
+        update_data = data.model_dump(exclude_unset=True, exclude_none=True)
+
+        for filed, value in update_data.items():
+            setattr(ticket, filed, value)
+        
+        await db.commit()
+        await db.refresh(ticket)
+        
+        return ticket

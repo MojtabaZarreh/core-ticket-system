@@ -36,3 +36,7 @@ class TicketListSchema(BaseModel):
     user: str
     assigned_agent: Optional[str]
     created_at: datetime
+    
+class TicketUpdateSchema(BaseModel):
+    assigned_agent_id: int
+    status: str

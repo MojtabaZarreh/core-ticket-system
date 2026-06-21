@@ -2,6 +2,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from repositories.message_repository import MessageRepository
 from schemas.message import MessageCreateSchema
 from storage.file_storage import FileStorage
+from repositories.ticket_repository import TicketRepository
+from schemas.ticket import TicketUpdateSchema
 
 class MessageService:
     @staticmethod
@@ -24,7 +26,20 @@ class MessageService:
                 "sender_id": current_user.id,
                 "attachment_files": attachments or None
             }
+            
             message = await MessageRepository.create_message(db=db, data=message_data)
+            ticket = await TicketRepository.get_ticket_by_id(db=db, data=message.ticket_id)
+            
+            if ticket and ticket.assigned_agent is None and current_user.role == "admin":
+                await TicketRepository.update_ticket(
+                    db=db,
+                    ticket_id=ticket.id,
+                    data=TicketUpdateSchema(
+                            assigned_agent_id=current_user.id,
+                            status="open"
+                        )
+                )
+                
             await db.commit()
             return message
         except:
