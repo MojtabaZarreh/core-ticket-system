@@ -30,7 +30,7 @@ class MessageService:
             message = await MessageRepository.create_message(db=db, data=message_data)
             ticket = await TicketRepository.get_ticket_by_id(db=db, data=message.ticket_id)
             
-            if ticket and ticket.assigned_agent is None and current_user.role == "admin":
+            if ticket and current_user.role == "admin" and ticket.assigned_agent is None:
                 await TicketRepository.update_ticket(
                     db=db,
                     ticket_id=ticket.id,

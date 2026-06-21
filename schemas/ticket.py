@@ -4,11 +4,12 @@ from datetime import datetime
 from schemas.message import MessageListSchema
 
 class TicketDetailSchema(BaseModel):
+    id: int
     uuid: str
     subject: str
     priority: str
     status: str
-    assigned_agent: Optional[str]
+    assigned_agent_id: int
     messages: list[MessageListSchema]
     created_at: datetime
     updated_at: datetime

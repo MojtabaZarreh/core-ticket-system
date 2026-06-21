@@ -3,6 +3,7 @@ from models.ticket import Ticket
 from schemas.ticket import TicketCreateSchema, TicketUpdateSchema
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from models.message import Message
 
 class TicketRepository:
     @staticmethod
@@ -28,7 +29,7 @@ class TicketRepository:
     async def get_ticket_by_uuid(db: AsyncSession, data: str):
         ticket_uuid = data
         stmt = (
-            select(Ticket).options(selectinload(Ticket.messages), selectinload(Ticket.user)).where(Ticket.uuid==ticket_uuid)
+            select(Ticket).options(selectinload(Ticket.messages).selectinload(Message.user), selectinload(Ticket.user)).where(Ticket.uuid==ticket_uuid)
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
