@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
-from schemas.message import MessageCreateSchema
+from schemas.message import MessageCreateResponseSchema, MessageCreateSchema
 from services.message_service import MessageService
 from dependencies.permissions import require_roles
 from models.user import Role
 
 router = APIRouter(tags=["messages"])
 
-@router.post("/")
+@router.post("/", response_model=MessageCreateResponseSchema)
 async def create_message(
     content: str = Form(...),
     ticket_id: int = Form(...),
@@ -24,7 +24,10 @@ async def create_message(
     }
     message_data = MessageCreateSchema.model_validate(message_data)
     result = await MessageService.create_message(db=db, data=message_data, files=files, current_user=current_user)
-    return result
+    return {
+        "detail": "Message sent successfully.",
+        "data": result
+    }
 
 # @router.get("/")
 # async def get_all_messages(db: AsyncSession = Depends(get_db)):

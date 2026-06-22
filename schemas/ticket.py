@@ -9,7 +9,7 @@ class TicketDetailSchema(BaseModel):
     subject: str
     priority: str
     status: str
-    assigned_agent_id: int
+    assigned_agent_id: Optional[int] = None
     messages: list[MessageListSchema]
     created_at: datetime
     updated_at: datetime
