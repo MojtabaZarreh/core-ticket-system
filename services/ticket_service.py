@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from repositories.ticket_repository import TicketRepository
 from repositories.message_repository import MessageRepository
-from schemas.ticket import TicketCreateSchema
+from schemas.ticket import TicketCreateSchema, TicketUpdateSchema
 from storage.file_storage import FileStorage
 
 class TicketService:
@@ -48,4 +48,10 @@ class TicketService:
     @staticmethod
     async def get_ticket_by_uuid(db: AsyncSession, data: str):
         ticket = await TicketRepository.get_ticket_by_uuid(db=db, data=data)
+        return ticket
+    
+    @staticmethod
+    async def close_ticket(db: AsyncSession, ticket_uuid: str, data=TicketUpdateSchema(assigned_agent_id=None, status="closed")):
+        ticket = await TicketRepository.get_ticket_by_uuid(db=db, data=ticket_uuid)
+        ticket = await TicketRepository.update_ticket(db=db, ticket_id=ticket.id, data=data)
         return ticket

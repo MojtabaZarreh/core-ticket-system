@@ -1,11 +1,10 @@
 from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
-from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema, TicketDetailSchema
+from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema, TicketDetailSchema, TicketUpdateSchema
 from services.ticket_service import TicketService
 from dependencies.permissions import require_roles
 from models.user import Role
-import json
 
 router = APIRouter(tags=["tickets"])
 
@@ -37,3 +36,7 @@ async def get_all_tickets(db: AsyncSession = Depends(get_db)):
 @router.get("/{ticket_uuid}", response_model=TicketDetailSchema)
 async def get_ticket_by_uuid(ticket_uuid: str, db: AsyncSession = Depends(get_db)):
     return await TicketService.get_ticket_by_uuid(db=db, data=ticket_uuid)
+
+@router.patch("/{ticket_uuid}/close")
+async def close_ticket(ticket_uuid: str, db: AsyncSession = Depends(get_db)):
+    await TicketService.close_ticket(db=db, ticket_uuid=ticket_uuid)

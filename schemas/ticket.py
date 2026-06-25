@@ -39,5 +39,5 @@ class TicketListSchema(BaseModel):
     created_at: datetime
     
 class TicketUpdateSchema(BaseModel):
-    assigned_agent_id: int
+    assigned_agent_id: Optional[int] = None
     status: str
