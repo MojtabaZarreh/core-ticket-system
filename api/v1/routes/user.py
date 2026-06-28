@@ -20,7 +20,7 @@ async def get_user_profile(user_uuid: str, db: AsyncSession = Depends(get_db), c
     return await UserService.get_user_profile(db=db, user_uuid=user_uuid)
 
 @router.post("/", response_model=UserCreateResponseSchema)
-async def create_user(data: UserCreateSchema, db: AsyncSession = Depends(get_db)):
+async def create_user(data: UserCreateSchema, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     result = await UserService.create_user(db=db, data=data)
     
     return {

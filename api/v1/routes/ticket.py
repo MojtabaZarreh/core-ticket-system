@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
 from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema, TicketDetailSchema, TicketUpdateSchema
@@ -30,13 +30,16 @@ async def create_ticket(
     }
     
 @router.get("/", response_model=list[TicketListSchema])
-async def get_all_tickets(db: AsyncSession = Depends(get_db)):
+async def get_all_tickets(db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     return await TicketService.get_all_tickets(db=db)
 
 @router.get("/{ticket_uuid}", response_model=TicketDetailSchema)
-async def get_ticket_by_uuid(ticket_uuid: str, db: AsyncSession = Depends(get_db)):
-    return await TicketService.get_ticket_by_uuid(db=db, data=ticket_uuid)
+async def get_ticket_by_uuid(ticket_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):
+    ticket = await TicketService.get_ticket_by_uuid(db=db, data=ticket_uuid)
+    if current_user.role == Role.ADMIN or current_user.id==ticket.user_id:
+        return ticket
+    raise HTTPException(status_code=403, detail="Access denied")
 
 @router.patch("/{ticket_uuid}/close")
-async def close_ticket(ticket_uuid: str, db: AsyncSession = Depends(get_db)):
+async def close_ticket(ticket_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     await TicketService.close_ticket(db=db, ticket_uuid=ticket_uuid)
