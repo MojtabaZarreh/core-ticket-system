@@ -30,8 +30,9 @@ async def create_ticket(
     }
     
 @router.get("/", response_model=list[TicketListSchema])
-async def get_all_tickets(db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
-    return await TicketService.get_all_tickets(db=db)
+async def get_all_tickets(db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):
+    user_id = current_user.id if current_user.role == Role.USER else None
+    return await TicketService.get_all_tickets(db=db, user_id=user_id)
 
 @router.get("/{ticket_uuid}", response_model=TicketDetailSchema)
 async def get_ticket_by_uuid(ticket_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN, Role.USER))):

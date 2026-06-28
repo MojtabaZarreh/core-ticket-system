@@ -30,8 +30,8 @@ class TicketService:
             raise
     
     @staticmethod
-    async def get_all_tickets(db: AsyncSession):
-        tickets = await TicketRepository.get_all_tickets(db=db)
+    async def get_all_tickets(db: AsyncSession, user_id=None):
+        tickets = await TicketRepository.get_all_tickets(db=db, user_id=user_id)
         return [
             {
                 "uuid": t.uuid,

@@ -28,7 +28,3 @@ async def create_message(
         "detail": "Message sent successfully.",
         "data": result
     }
-
-# @router.get("/")
-# async def get_all_messages(db: AsyncSession = Depends(get_db)):
-#     return await MessageService.get_all_messages(db=db)

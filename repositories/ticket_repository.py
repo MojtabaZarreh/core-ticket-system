@@ -18,10 +18,14 @@ class TicketRepository:
         return ticket
     
     @staticmethod
-    async def get_all_tickets(db: AsyncSession) -> list[Ticket]:
+    async def get_all_tickets(db: AsyncSession, user_id: int | None=None) -> list[Ticket]:
         stmt = (
             select(Ticket).options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent))
         )
+        
+        if user_id is not None:
+            stmt = stmt.where(Ticket.user_id == user_id)
+            
         result = await db.execute(stmt)
         return result.scalars().all()
     
