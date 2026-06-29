@@ -44,3 +44,4 @@ async def get_ticket_by_uuid(ticket_uuid: str, db: AsyncSession = Depends(get_db
 @router.patch("/{ticket_uuid}/close")
 async def close_ticket(ticket_uuid: str, db: AsyncSession = Depends(get_db), current_user=Depends(require_roles(Role.ADMIN))):
     await TicketService.close_ticket(db=db, ticket_uuid=ticket_uuid)
+    raise HTTPException(status_code=200, detail="Ticket closed successfully")

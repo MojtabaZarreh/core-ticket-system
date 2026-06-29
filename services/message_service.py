@@ -4,6 +4,7 @@ from schemas.message import MessageCreateSchema
 from storage.file_storage import FileStorage
 from repositories.ticket_repository import TicketRepository
 from schemas.ticket import TicketUpdateSchema
+from models.ticket import Status
 
 class MessageService:
     @staticmethod
@@ -36,7 +37,7 @@ class MessageService:
                     ticket_id=ticket.id,
                     data=TicketUpdateSchema(
                             assigned_agent_id=current_user.id,
-                            status="open"
+                            status=Status.IN_PROGRESS
                         )
                 )
                 
