@@ -3,6 +3,7 @@ import jwt
 from core.config import settings
 from passlib.hash import pbkdf2_sha256
 import secrets
+from uuid import uuid4
 
 def hash_password(password: str) -> str:
     return pbkdf2_sha256.hash(password)
@@ -13,7 +14,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()
     exp_time = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": exp_time})
+    to_encode.update({"exp": exp_time, "jti": str(uuid4())})
     
     encoded_jwt = jwt.encode(
         to_encode,

@@ -17,6 +17,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     
     try:
         payload = decode_access_token(token)
+        print("Payload:", payload)  # Debugging line to print the payload
         user_uuid = payload.get("sub")
 
         if not user_uuid:
