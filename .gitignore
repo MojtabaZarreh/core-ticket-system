@@ -28,3 +28,4 @@ Thumbs.db
 
 # Environment Variables (Keep secrets safe)
 .env
+*.log

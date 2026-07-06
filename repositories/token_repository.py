@@ -1,11 +1,8 @@
-from unittest import result
-
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.token import RefreshToken, BlackListedToken
 from sqlalchemy import select
 
 class TokenRepository:
-    
     @staticmethod
     async def generate_refresh_token(db: AsyncSession, token: str, user_id: int):
         refresh_token = RefreshToken(user_id=user_id, token=token)
