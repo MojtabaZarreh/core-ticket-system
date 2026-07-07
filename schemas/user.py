@@ -42,3 +42,11 @@ class UserUpdateResponseSchema(BaseModel):
 class UserCreateResponseSchema(BaseModel):
     detail: str
     data: UserResponseSchema
+    
+class UserCacheSchema(BaseModel):
+    id: int
+    uuid: str
+    username: str
+    email: str
+    is_active: bool
+    role: str
