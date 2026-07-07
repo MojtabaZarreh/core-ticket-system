@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.token import RefreshToken, BlackListedToken
 from sqlalchemy import select
+from core.redis import redis_client
 
 class TokenRepository:
     @staticmethod
@@ -25,13 +26,10 @@ class TokenRepository:
             await db.commit()
     
     @staticmethod
-    async def block_access_token(db: AsyncSession, token: str):
-        blacklisted_token = BlackListedToken(token=token)
-        db.add(blacklisted_token)
-        await db.commit()
-        await db.refresh(blacklisted_token)
+    async def block_access_token(jti: str, ttl: int):
+        await redis_client.set(f"blacklist: {jti}", "1", ex=ttl)
         
     @staticmethod
-    async def is_token_blacklisted(db: AsyncSession, token: str):
-        result = await db.execute(select(BlackListedToken).where(BlackListedToken.token==token))
-        return result.scalar()
+    async def is_token_blacklisted(jti: str):
+        is_blacllisted = await redis_client.get(f"blacklist: {jti}")
+        return is_blacllisted is not None

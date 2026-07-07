@@ -11,19 +11,23 @@ security = HTTPBearer()
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: AsyncSession = Depends(get_db)):
     token = credentials.credentials
-    
-    if await TokenRepository.is_token_blacklisted(db=db, token=token):
-        raise HTTPException(status_code=401, detail="Token is blacklisted")
-    
+
     try:
         payload = decode_access_token(token)
-        print("Payload:", payload)  # Debugging line to print the payload
+        jti = payload.get("jti")
+
+        if not jti:
+            raise HTTPException(status_code=401, detail="Token payload invalid")
+
+        if await TokenRepository.is_token_blacklisted(jti=jti):
+            raise HTTPException(status_code=401, detail="Token is blacklisted")
+
         user_uuid = payload.get("sub")
 
         if not user_uuid:
             raise HTTPException(status_code=401, detail="Token payload invalid")
 
-        user = await UserRepository.get_user_by_uuid(db=db,data=user_uuid)
+        user = await UserRepository.get_user_by_uuid(db=db, data=user_uuid)
 
         if not user:
             raise HTTPException(status_code=401, detail="User not found")

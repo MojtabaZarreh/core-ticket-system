@@ -20,6 +20,7 @@ pytest = "*"
 pytest-asyncio = "*"
 passlib = {extras = ["bcrypt"], version = "*"}
 aiofiles = "*"
+redis = "*"
 
 [dev-packages]
 

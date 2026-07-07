@@ -11,7 +11,6 @@ class InvalidCredentials(Exception):
     pass
 
 class AuthService:
-    
     @staticmethod
     async def login(db: AsyncSession, username: str, password: str):
         user = await UserRepository.get_user_by_username(db, username)
@@ -72,6 +71,7 @@ class AuthService:
             }
         
     @staticmethod
-    async def logout(db: AsyncSession, access_token: str, refresh_token: str):
-        await TokenRepository.block_access_token(db=db, token=access_token)
+    async def logout(db: AsyncSession, jti: str, exp: int, refresh_token: str):
+        ttl = exp - int(datetime.utcnow().timestamp())
+        await TokenRepository.block_access_token(jti=jti, ttl=ttl)
         await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
