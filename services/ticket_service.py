@@ -39,6 +39,7 @@ class TicketService:
                 "status": t.status,
                 "priority": t.priority,
                 "user": t.user.full_name,
+                "assigned_department": t.assigned_department.name if t.assigned_department else None,
                 "assigned_agent": t.assigned_agent.full_name if t.assigned_agent else None,
                 "created_at": t.created_at
             }

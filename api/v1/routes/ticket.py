@@ -12,6 +12,7 @@ router = APIRouter(tags=["tickets"])
 async def create_ticket(
     content: str = Form(...),
     subject: str = Form(...),
+    assigned_department_id: int = Form(...),
     priority: str = Form(...),
     files: list[UploadFile] = File(default=[]),
     db: AsyncSession = Depends(get_db),
@@ -20,7 +21,8 @@ async def create_ticket(
     ticket_data = {
         "content": content,
         "subject": subject,
-        "priority": priority
+        "priority": priority,
+        "assigned_department_id": assigned_department_id
     }
     ticket_data = TicketCreateSchema.model_validate(ticket_data)
     result = await TicketService.create_ticket(db=db, data=ticket_data, files=files, current_user=current_user)

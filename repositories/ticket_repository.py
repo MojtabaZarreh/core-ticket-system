@@ -11,6 +11,7 @@ class TicketRepository:
         ticket = Ticket(
             subject=data["subject"],
             priority=data["priority"],
+            assigned_department_id=data["assigned_department_id"],
             user_id=data["user_id"]
         )
         db.add(ticket)
@@ -20,7 +21,7 @@ class TicketRepository:
     @staticmethod
     async def get_all_tickets(db: AsyncSession, user_id: int | None=None) -> list[Ticket]:
         stmt = (
-            select(Ticket).options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent))
+            select(Ticket).options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department))
         )
         
         if user_id is not None:
