@@ -18,9 +18,9 @@ asyncpg = "*"
 psycopg2 = "*"
 pytest = "*"
 pytest-asyncio = "*"
-passlib = {extras = ["bcrypt"], version = "*"}
 aiofiles = "*"
 redis = "*"
+passlib = "*"
 
 [dev-packages]
 

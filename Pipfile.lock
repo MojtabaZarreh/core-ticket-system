@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "790f9adb069de6da1470b584442c19ced4a7625644d6c292365c32c4d7027115"
+            "sha256": "28968eaff07c4a0044904b94db3909957b45b28f362054504add230d928aa72a"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -462,13 +462,11 @@
             "version": "==26.2"
         },
         "passlib": {
-            "extras": [
-                "bcrypt"
-            ],
             "hashes": [
                 "sha256:aa6bca462b8d8bda89c70b382f0c298a20b5560af6cbfa2dce410c0a2fb669f1",
                 "sha256:defd50f72b65c5402ab2c573830a6978e5f202ad0d984793c8dde2c4152ebe04"
             ],
+            "index": "liara",
             "version": "==1.7.4"
         },
         "pluggy": {

@@ -4,6 +4,7 @@ from models.base import Base
 import uuid
 from datetime import datetime
 from models.user import User
+from models.department import Department
 
 class Status:
     OPEN = "open"
@@ -28,6 +29,8 @@ class Ticket(Base):
     assigned_agent_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=True)
     user: Mapped["User"] = relationship(foreign_keys=[user_id])
     assigned_agent: Mapped["User"] = relationship(foreign_keys=[assigned_agent_id])
+    assigned_department_id: Mapped[int] = mapped_column(ForeignKey("Department.id"), nullable=True)
+    assigned_department: Mapped["Department"] = relationship(foreign_keys=[assigned_department_id])
     messages: Mapped[list["Message"]] = relationship(back_populates="ticket", cascade="all, delete")
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.utcnow())
     updated_at: Mapped[datetime] = mapped_column(default=lambda: datetime.utcnow(), onupdate=lambda: datetime.utcnow())
