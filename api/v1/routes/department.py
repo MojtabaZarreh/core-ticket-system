@@ -1,16 +1,26 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
-from schemas.department import DepartmentListSchema, DepartmentUpdateSchema, DepartmentUpdateResponseSchema
+from schemas.department import DepartmentListSchema, DepartmentUpdateSchema, DepartmentResponseSchema, DepartmentCreateSchema
 from services.department_service import DepartmentService
+from dependencies.permissions import require_roles
+from models.user import Role
 
-router = APIRouter(tags=["departments"])
+router = APIRouter(tags=["departments"], dependencies=[Depends(require_roles(Role.ADMIN))])
 
 @router.get("/", response_model=list[DepartmentListSchema])
 async def get_all_departments(db: AsyncSession = Depends(get_db)):
     return await DepartmentService.get_all_departments(db=db)
 
-@router.patch("/{department_id}", response_model=DepartmentUpdateResponseSchema)
+@router.post("/", response_model=DepartmentResponseSchema)
+async def create_department(data: DepartmentCreateSchema, db: AsyncSession = Depends(get_db)):
+    result = await DepartmentService.create_department(db=db, data=data)
+    return {
+        "detail": "Department created successfully",
+        "data": result
+    }
+
+@router.patch("/{department_id}", response_model=DepartmentResponseSchema)
 async def update_department(department_id: int, data: DepartmentUpdateSchema, db: AsyncSession = Depends(get_db)):
     result = await DepartmentService.update_department(db=db, department_id=department_id, data=data)
     return {

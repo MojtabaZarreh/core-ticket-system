@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.department import Department
 from sqlalchemy import select
-from schemas.department import DepartmentUpdateSchema
+from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
 class DepartmentRepository:
     @staticmethod
@@ -9,6 +9,20 @@ class DepartmentRepository:
         stmt = select(Department)
         result = await db.execute(stmt)
         return result.scalars().all()
+    
+    @staticmethod
+    async def create_department(db: AsyncSession, data: DepartmentCreateSchema) -> Department:
+        department = Department(
+            name=data.name,
+            description=data.description,
+            is_active=data.is_active
+        )
+        
+        db.add(department)
+        await db.commit() 
+        await db.refresh(department)
+        return department
+    
     
     @staticmethod
     async def update_department(db: AsyncSession, department_id: int, data: DepartmentUpdateSchema):

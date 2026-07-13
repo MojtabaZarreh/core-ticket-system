@@ -1,6 +1,11 @@
 from pydantic import BaseModel
 from typing import Optional
 
+class DepartmentCreateSchema(BaseModel):
+    name: str
+    description: str
+    is_active: Optional[bool] = True
+
 class DepartmentDetailSchema(BaseModel):
     id: int
     name: str
@@ -17,6 +22,6 @@ class DepartmentUpdateSchema(BaseModel):
     description: Optional[str] = None
     is_active: Optional[bool] = None
     
-class DepartmentUpdateResponseSchema(BaseModel):
+class DepartmentResponseSchema(BaseModel):
     detail: str
     data: DepartmentDetailSchema

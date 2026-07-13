@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from repositories.department_repository import DepartmentRepository
-from schemas.department import DepartmentUpdateSchema
+from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
 class DepartmentService:
     @staticmethod 
@@ -14,6 +14,11 @@ class DepartmentService:
             }
             for d in departments
         ]
+    
+    @staticmethod
+    async def create_department(db: AsyncSession, data: DepartmentCreateSchema):
+        department = await DepartmentRepository.create_department(db=db, data=data)
+        return department
         
     @staticmethod
     async def update_department(db: AsyncSession, department_id: int, data: DepartmentUpdateSchema):
