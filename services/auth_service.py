@@ -15,10 +15,10 @@ class AuthService:
     async def login(db: AsyncSession, username: str, password: str):
         user = await UserRepository.get_user_by_username(db, username)
         
-        if user.is_active is False:
-            raise InvalidCredentials()
-
         if not user:
+            raise InvalidCredentials()
+        
+        if user.is_active is False:
             raise InvalidCredentials()
 
         if not verify_password(password, user.hashed_password):
