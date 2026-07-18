@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import update
 from models.token import RefreshToken
 from datetime import datetime
+from schemas.auth import UserRegisterSchema
 
 class InvalidCredentials(Exception):
     pass
@@ -75,3 +76,8 @@ class AuthService:
         ttl = exp - int(datetime.utcnow().timestamp())
         await TokenRepository.block_access_token(jti=jti, ttl=ttl)
         await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
+        
+    @staticmethod
+    async def register(db: AsyncSession, data: UserRegisterSchema):
+        user = await UserRepository.create_user(db=db, data=data)
+        return user

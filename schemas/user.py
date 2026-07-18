@@ -7,6 +7,7 @@ class UserCreateSchema(BaseModel):
     email: str
     phone: str
     password: str
+    department_id: Optional[int] = None
     full_name: Optional[str] = None
     role: Optional[str] = "user"
     

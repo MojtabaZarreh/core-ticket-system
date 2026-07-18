@@ -5,7 +5,9 @@ class UserRegisterSchema(BaseModel):
     username: str
     full_name: str
     email: str
+    phone: str
     password: str
+    role: str = "user"
     
 class UserLoginSchema(BaseModel):
     username: str
