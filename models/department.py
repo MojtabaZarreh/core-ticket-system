@@ -3,6 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import Base
 from datetime import datetime
 from models.user import User
+from sqlalchemy import UniqueConstraint
 
 class Department(Base):
     __tablename__ = "Department"
@@ -16,6 +17,8 @@ class Department(Base):
 
 class UserDepartment(Base):
     __tablename__ = "user_department"
+    
+    __table_args__= (UniqueConstraint('user_id', 'department_id', name='uq_user_department'),)
     
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)

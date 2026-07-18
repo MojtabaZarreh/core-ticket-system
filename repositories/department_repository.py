@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from models.department import Department
+from models.department import Department, UserDepartment
 from sqlalchemy import select
 from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
@@ -50,3 +50,12 @@ class DepartmentRepository:
         if department:
             await db.delete(department)
             await db.commit()
+            
+    @staticmethod
+    async def assign_user_to_department(db: AsyncSession, user_id: int, department_id: int):
+        user_department = UserDepartment(
+            user_id=user_id,
+            department_id=department_id
+        )
+        db.add(user_department)
+        await db.commit()
