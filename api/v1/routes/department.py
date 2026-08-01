@@ -6,14 +6,14 @@ from services.department_service import DepartmentService
 from dependencies.permissions import require_roles
 from models.user import Role
 
-router = APIRouter(tags=["departments"], dependencies=[Depends(require_roles(Role.ADMIN))])
+router = APIRouter(tags=["departments"])
 
 @router.get("/", response_model=list[DepartmentListSchema])
 async def get_all_departments(db: AsyncSession = Depends(get_db)):
     return await DepartmentService.get_all_departments(db=db)
 
 @router.post("/", response_model=DepartmentResponseSchema)
-async def create_department(data: DepartmentCreateSchema, db: AsyncSession = Depends(get_db)):
+async def create_department(data: DepartmentCreateSchema, db: AsyncSession = Depends(get_db), dependencies=Depends(require_roles(Role.ADMIN))):
     result = await DepartmentService.create_department(db=db, data=data)
     return {
         "detail": "Department created successfully",
@@ -21,7 +21,7 @@ async def create_department(data: DepartmentCreateSchema, db: AsyncSession = Dep
     }
 
 @router.patch("/{department_id}", response_model=DepartmentResponseSchema)
-async def update_department(department_id: int, data: DepartmentUpdateSchema, db: AsyncSession = Depends(get_db)):
+async def update_department(department_id: int, data: DepartmentUpdateSchema, db: AsyncSession = Depends(get_db), dependencies=Depends(require_roles(Role.ADMIN))):
     result = await DepartmentService.update_department(db=db, department_id=department_id, data=data)
     return {
         "detail": "Department updated successfully",
@@ -29,6 +29,6 @@ async def update_department(department_id: int, data: DepartmentUpdateSchema, db
     }
     
 @router.delete("/{department_id}")
-async def delete_department(department_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_department(department_id: int, db: AsyncSession = Depends(get_db), dependencies=Depends(require_roles(Role.ADMIN))):
     await DepartmentService.delete_department(db=db, department_id=department_id)
     return {"detail": "Department deleted successfully"}    

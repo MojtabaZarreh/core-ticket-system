@@ -34,7 +34,8 @@ class TicketRepository:
     async def get_ticket_by_uuid(db: AsyncSession, data: str):
         ticket_uuid = data
         stmt = (
-            select(Ticket).options(selectinload(Ticket.messages).selectinload(Message.user), selectinload(Ticket.user)).where(Ticket.uuid==ticket_uuid)
+            select(Ticket).options(selectinload(Ticket.messages).selectinload(Message.user), selectinload(Ticket.user), 
+                                   selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department)).where(Ticket.uuid==ticket_uuid)
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
@@ -43,7 +44,8 @@ class TicketRepository:
     async def get_ticket_by_id(db: AsyncSession, data: int):
         ticket_id = data
         stmt = (
-            select(Ticket).options(selectinload(Ticket.messages), selectinload(Ticket.user)).where(Ticket.id==ticket_id)
+            select(Ticket).options(selectinload(Ticket.messages).selectinload(Message.user), selectinload(Ticket.user), 
+                                   selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department)).where(Ticket.id==ticket_id)
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()

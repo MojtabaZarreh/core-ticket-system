@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.message import Message
 from schemas.message import MessageCreateSchema
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 class MessageRepository:
     @staticmethod
@@ -18,5 +19,6 @@ class MessageRepository:
             attachment_files=data['attachment_files']
         )
         db.add(message)
-        db.flush()
+        await db.flush()
+
         return message

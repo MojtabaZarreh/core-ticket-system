@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
 from schemas.message import MessageListSchema
-
+from schemas.department import DepartmentDetailSchema
 class TicketDetailSchema(BaseModel):
     id: int
     uuid: str
@@ -10,7 +10,7 @@ class TicketDetailSchema(BaseModel):
     priority: str
     status: str
     assigned_agent_id: Optional[int] = None
-    assigned_department: str
+    assigned_department: DepartmentDetailSchema
     messages: list[MessageListSchema]
     created_at: datetime
     updated_at: datetime
