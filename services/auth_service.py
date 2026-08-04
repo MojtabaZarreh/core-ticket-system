@@ -7,11 +7,13 @@ from sqlalchemy import update
 from models.token import RefreshToken
 from datetime import datetime
 from schemas.auth import UserRegisterSchema
+import random
+from core.redis import redis_client
 
 class InvalidCredentials(Exception):
     pass
 
-class AuthService:
+class AuthService:        
     @staticmethod
     async def login(db: AsyncSession, username: str, password: str):
         user = await UserRepository.get_user_by_username(db, username)
@@ -76,8 +78,18 @@ class AuthService:
         ttl = exp - int(datetime.utcnow().timestamp())
         await TokenRepository.block_access_token(jti=jti, ttl=ttl)
         await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
+    
+    @staticmethod
+    async def send_verify_code(user_email: str):
+        verify_code = random.randint(100000, 999999)
+        try:
+            await redis_client.set(f"verify_email:{user_email}", verify_code, ex=200)
+        except Exception as e:
+            print(f"Redis Error: {e}")
+        print(f"Verification code for {user_email}: {verify_code}") 
         
     @staticmethod
     async def register(db: AsyncSession, data: UserRegisterSchema):
         user = await UserRepository.create_user(db=db, data=data)
+        await AuthService.send_verify_code(user.email)
         return user

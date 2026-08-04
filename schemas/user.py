@@ -35,6 +35,7 @@ class UserUpdateSchema(BaseModel):
     phone: Optional[str] = None
     password: Optional[str] = None
     full_name: Optional[str] = None
+    is_email_verified: Optional[bool] = False
     
 class UserUpdateResponseSchema(BaseModel):
     detail: str

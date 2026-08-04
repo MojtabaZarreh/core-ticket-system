@@ -46,3 +46,11 @@ async def deactivate_user(user_uuid: str, db: AsyncSession = Depends(get_db), cu
         "detail": "User updated successfully", 
         "data": result
     }
+    
+@router.post("/verify-email")
+async def verify_user_email(user_email: str, code: int, db: AsyncSession = Depends(get_db)):
+    is_verified = await UserService.verify_user_email(db=db, user_email=user_email, code=code)
+    if is_verified:
+        return {"detail": "Email verified successfully"}
+    else:
+        raise HTTPException(status_code=400, detail="Invalid verification code or email")

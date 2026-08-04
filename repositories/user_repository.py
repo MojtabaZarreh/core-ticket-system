@@ -13,6 +13,12 @@ class UserRepository:
         return result.scalar_one_or_none()
     
     @staticmethod
+    async def get_user_by_email(db: AsyncSession, data: str):
+        email = data
+        result = await db.execute(select(User).where(User.email==email))
+        return result.scalar_one_or_none()
+    
+    @staticmethod
     async def get_user_by_uuid(db: AsyncSession, data: str):
         user_uuid = data
         result = await db.execute(select(User).where(User.uuid==user_uuid))
