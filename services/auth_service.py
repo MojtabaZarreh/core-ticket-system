@@ -9,6 +9,8 @@ from datetime import datetime
 from schemas.auth import UserRegisterSchema
 import random
 from core.redis import redis_client
+from fastapi import BackgroundTasks
+from tasks.email_tasks import send_email_in_background
 
 class InvalidCredentials(Exception):
     pass
@@ -80,16 +82,16 @@ class AuthService:
         await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
     
     @staticmethod
-    async def send_verify_code(user_email: str):
-        verify_code = random.randint(100000, 999999)
+    async def send_verify_code(user_email: str, background_tasks: BackgroundTasks):
+        verify_code = random.randint(100000, 999999) 
         try:
             await redis_client.set(f"verify_email:{user_email}", verify_code, ex=200)
+            background_tasks.add_task(send_email_in_background, user_email, verify_code)
         except Exception as e:
             print(f"Redis Error: {e}")
-        print(f"Verification code for {user_email}: {verify_code}") 
         
     @staticmethod
-    async def register(db: AsyncSession, data: UserRegisterSchema):
+    async def register(db: AsyncSession, data: UserRegisterSchema, background_tasks: BackgroundTasks):
         user = await UserRepository.create_user(db=db, data=data)
-        await AuthService.send_verify_code(user.email)
+        await AuthService.send_verify_code(user.email, background_tasks)
         return user

@@ -9,6 +9,7 @@ from models.user import Role
 from schemas.auth import UserLoginSchema, UserLogoutSchema, UserRegisterSchema
 from core.security import decode_access_token
 from schemas.user import UserCreateResponseSchema
+from fastapi import BackgroundTasks
 
 router = APIRouter(tags=["auth"])
 
@@ -33,8 +34,8 @@ async def logout(data: UserLogoutSchema, db: AsyncSession = Depends(get_db), cur
     raise HTTPException(status_code=200, detail="Logged out successfully")
 
 @router.post("/register", response_model=UserCreateResponseSchema)
-async def register(data: UserRegisterSchema, db: AsyncSession = Depends(get_db)):
-    result = await AuthService.register(data=data, db=db)
+async def register(data: UserRegisterSchema, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
+    result = await AuthService.register(data=data, db=db, background_tasks=background_tasks)
     return {
         "detail": "Registration was successful", 
         "data": result

@@ -20,6 +20,7 @@ pytest-asyncio = "*"
 aiofiles = "*"
 redis = "*"
 passlib = "*"
+resend = "*"
 
 [dev-packages]
 
