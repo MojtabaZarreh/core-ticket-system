@@ -15,7 +15,6 @@ class MessageListSchema(BaseModel):
 class MessageCreateSchema(BaseModel):
     content: str
     attachment_files: Optional[List[Dict]] = None
-    ticket_id: int
     sender_id: int
     
 class MessageCreateResponseSchema(BaseModel):

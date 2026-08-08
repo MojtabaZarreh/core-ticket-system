@@ -12,3 +12,5 @@ def send_email_in_background(user_email: str, verify_code: int) -> None:
     }
 
     resend.Emails.send(params)
+    
+ 

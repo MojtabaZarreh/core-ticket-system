@@ -5,6 +5,7 @@ from storage.file_storage import FileStorage
 from repositories.ticket_repository import TicketRepository
 from schemas.ticket import TicketUpdateSchema
 from models.ticket import Status
+from repositories.ticket_repository import TicketRepository
 
 class MessageService:
     @staticmethod
@@ -12,7 +13,7 @@ class MessageService:
         return await MessageRepository.get_all_messages(db=db)
         
     @staticmethod
-    async def create_message(db: AsyncSession, data: MessageCreateSchema, files, current_user):
+    async def create_message(db: AsyncSession, data: MessageCreateSchema, files, ticket, current_user):
         try:
             attachments = []
             
@@ -20,16 +21,15 @@ class MessageService:
                 for f in files:
                     path = await FileStorage.save(file=f)
                     attachments.append({"filename": f.filename, "path": path.as_posix()})
-
+                            
             message_data = {
                 "content": data.content,
-                "ticket_id": data.ticket_id,
+                "ticket_id": ticket.id,
                 "sender_id": current_user.id,
                 "attachment_files": attachments or None
             }
             
             message = await MessageRepository.create_message(db=db, data=message_data)
-            ticket = await TicketRepository.get_ticket_by_id(db=db, data=message.ticket_id)
             
             if ticket and current_user.role == "admin" and ticket.assigned_agent is None:
                 await TicketRepository.update_ticket(

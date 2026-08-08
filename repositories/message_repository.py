@@ -16,9 +16,15 @@ class MessageRepository:
             content=data['content'],
             ticket_id=data['ticket_id'],
             sender_id=data['sender_id'],
-            attachment_files=data['attachment_files']
+            attachment_files=data['attachment_files'],
         )
         db.add(message)
         await db.flush()
+        
+        result = await db.execute(
+            select(Message)
+            .options(selectinload(Message.user))
+            .where(Message.id == message.id)
+        )
 
-        return message
+        return result.scalar_one()

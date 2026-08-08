@@ -39,13 +39,13 @@ class TicketService:
                 "status": t.status,
                 "priority": t.priority,
                 "user": t.user.full_name,
-                "assigned_department": t.assigned_department.name if t.assigned_department else None,
+                "assigned_department": str(t.assigned_department.name if t.assigned_department else None),
                 "assigned_agent": t.assigned_agent.full_name if t.assigned_agent else None,
                 "created_at": t.created_at
             }
             for t in tickets
         ]
-        
+
     @staticmethod
     async def get_ticket_by_uuid(db: AsyncSession, data: str):
         ticket = await TicketRepository.get_ticket_by_uuid(db=db, data=data)
