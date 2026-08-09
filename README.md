@@ -59,7 +59,6 @@
 | Auth | PyJWT + Passlib (`pbkdf2_sha256`) |
 | Transactional email | Resend |
 | Dependency management | Pipenv |
-| Testing | pytest, pytest-asyncio |
 | Containerization | Docker, Docker Compose |
 
 ---
