@@ -13,7 +13,6 @@
 | **Email** | Resend API (background tasks) |
 | **Dependency management** | Pipenv |
 | **Containerization** | Docker / Docker Compose |
-| **Testing** | pytest + pytest-asyncio |
 
 ---
 
