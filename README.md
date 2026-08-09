@@ -152,7 +152,7 @@ core-ticket-system/
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/core-ticket-system.git
+git clone https://github.com/MojtabaZarreh/core-ticket-system.git
 cd core-ticket-system
 
 # 2. Copy and fill in environment variables
