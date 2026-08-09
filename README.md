@@ -37,7 +37,7 @@
 - 🔐 **JWT authentication** with short-lived access tokens and rotating, persisted refresh tokens
 - 🚪 **Role-based access control** (`admin`, `user`, `agent`) enforced via FastAPI dependencies
 - ✉️ **Email verification** on registration (Resend API + Redis-backed one-time codes)
-- 🎫 **Ticket workflow** — creation, threaded replies, auto-assignment to the first responding admin, and closing
+- 🎫 **Ticket workflow** - creation, threaded replies, auto-assignment to the first responding admin, and closing
 - 📎 **File attachments** on tickets and messages, stored on a date-partitioned disk path and served statically
 - 🏢 **Department routing** for organizing tickets by team
 - ⚡ **Redis-backed user cache** and access-token blacklist for fast, revocable auth checks
