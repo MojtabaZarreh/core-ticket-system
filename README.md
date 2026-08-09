@@ -1,5 +1,3 @@
-# Core Ticket System — Technical Documentation
-
 ## 1. Overview
 
 **core-ticket-system** is an asynchronous backend API for a helpdesk / support-ticket platform, built with **FastAPI**. It provides user management, role-based access control, department routing, and a ticket–message workflow with file attachments, backed by **PostgreSQL** and **Redis**.
