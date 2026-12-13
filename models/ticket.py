@@ -1,6 +1,7 @@
 from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import Base
+from models.support_service import SupportService
 import uuid
 from datetime import datetime
 from models.user import User
@@ -29,8 +30,8 @@ class Ticket(Base):
     assigned_agent_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=True)
     user: Mapped["User"] = relationship(foreign_keys=[user_id])
     assigned_agent: Mapped["User"] = relationship(foreign_keys=[assigned_agent_id])
-    assigned_department_id: Mapped[int] = mapped_column(ForeignKey("Department.id"), nullable=True)
-    assigned_department: Mapped["Department"] = relationship(foreign_keys=[assigned_department_id])
+    support_service_id: Mapped[int] = mapped_column(ForeignKey("support_services.id"), nullable=True)
+    support_service: Mapped["SupportService"] = relationship(foreign_keys=[support_service_id])
     messages: Mapped[list["Message"]] = relationship(back_populates="ticket", cascade="all, delete")
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.utcnow())
     updated_at: Mapped[datetime] = mapped_column(default=lambda: datetime.utcnow(), onupdate=lambda: datetime.utcnow())

@@ -3,6 +3,8 @@ from typing import Optional
 from datetime import datetime
 from schemas.message import MessageListSchema
 from schemas.department import DepartmentDetailSchema
+from schemas.support_service import SupportServiceSummary
+
 class TicketDetailSchema(BaseModel):
     id: int
     uuid: str
@@ -12,6 +14,7 @@ class TicketDetailSchema(BaseModel):
     assigned_agent_id: Optional[int] = None
     assigned_department: DepartmentDetailSchema | None = None
     messages: list[MessageListSchema]
+    support_service: SupportServiceSummary | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -39,4 +42,5 @@ class TicketListSchema(BaseModel):
     user: str | None
     assigned_agent: Optional[str]
     assigned_department: str | None
+    support_service: SupportServiceSummary | None = None
     created_at: datetime

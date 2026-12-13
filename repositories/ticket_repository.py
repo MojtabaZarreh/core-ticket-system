@@ -35,12 +35,14 @@ class TicketRepository:
         return ticket
 
     @staticmethod
-    async def get_all_tickets(db: AsyncSession, user: User) -> list[Ticket]:
+    async def get_all_tickets(db: AsyncSession, user: User, support_service_id: int = None) -> list[Ticket]:
         stmt = (
             select(Ticket)
-            .options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department))
+            .options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department), selectinload(Ticket.support_service))
             .where(TicketRepository.visible_to(user))
         )
+        if support_service_id is not None:
+            stmt = stmt.where(Ticket.support_service_id == support_service_id)
         result = await db.execute(stmt)
         return result.scalars().all()
 
@@ -53,6 +55,7 @@ class TicketRepository:
                 selectinload(Ticket.user),
                 selectinload(Ticket.assigned_agent),
                 selectinload(Ticket.assigned_department),
+                selectinload(Ticket.support_service),
             )
             .where(Ticket.uuid == ticket_uuid, TicketRepository.visible_to(user))
         )

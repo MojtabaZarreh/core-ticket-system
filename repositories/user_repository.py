@@ -1,9 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from models.user import User
+from models.user import User, Role
 from schemas.user import UserCreateSchema, UserUpdateSchema
 from sqlalchemy import select, update
 from core.security import hash_password
-
+from sqlalchemy import select, text, update
 
 class UserRepository:
     @staticmethod
@@ -63,6 +63,20 @@ class UserRepository:
     async def get_all_users(db: AsyncSession) -> list[User]:
         result = await db.execute(select(User))
         return result.scalars().all()
+    
+    @staticmethod
+    async def has_users(db: AsyncSession) -> bool:
+        result = await db.execute(select(User).limit(1))
+        return result.scalar_one_or_none() is not None
+    
+    @staticmethod
+    async def create_initial_superuser(db: AsyncSession, data: UserCreateSchema) -> User | None:
+        async with db.begin():
+            await db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
+            if await UserRepository.has_users(db):
+                return None
+            data.role = Role.ADMIN
+            return await UserRepository.create_user(db=db, data=data)
     
     @staticmethod
     async def update_user(db: AsyncSession, user_uuid: str, data: UserUpdateSchema) -> User | None:
