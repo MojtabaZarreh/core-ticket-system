@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from api.v1.routes.router import api_router
-from fastapi.staticfiles import StaticFiles
+from api.v1.routes.attachment import router as attachment_router
 from fastapi.middleware.cors import CORSMiddleware
 from middleware.logging_middleware import LoggingMiddleware
 
@@ -18,4 +18,4 @@ app.add_middleware(
 app.add_middleware(LoggingMiddleware)
 
 app.include_router(api_router, prefix="/api/v1")
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+app.include_router(attachment_router)

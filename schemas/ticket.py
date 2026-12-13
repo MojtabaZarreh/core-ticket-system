@@ -10,7 +10,7 @@ class TicketDetailSchema(BaseModel):
     priority: str
     status: str
     assigned_agent_id: Optional[int] = None
-    assigned_department: DepartmentDetailSchema
+    assigned_department: DepartmentDetailSchema | None = None
     messages: list[MessageListSchema]
     created_at: datetime
     updated_at: datetime
@@ -36,11 +36,7 @@ class TicketListSchema(BaseModel):
     subject: str
     priority: str
     status: str
-    user: str
+    user: str | None
     assigned_agent: Optional[str]
-    assigned_department: str
+    assigned_department: str | None
     created_at: datetime
-    
-class TicketUpdateSchema(BaseModel):
-    assigned_agent_id: Optional[int] = None
-    status: str

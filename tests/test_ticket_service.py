@@ -1,54 +1,31 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+
+from schemas.ticket import TicketCreateSchema
 from services.ticket_service import TicketService
 
 
 @pytest.mark.asyncio
 async def test_create_ticket_service():
     db = AsyncMock()
+    current_user = SimpleNamespace(id=1)
+    data = TicketCreateSchema(subject="test", priority="high", content="hello", assigned_department_id=2)
+    ticket = SimpleNamespace(id=10, uuid="abc")
 
-    db.begin = MagicMock()
-    db.begin.return_value.__aenter__ = AsyncMock(return_value=None)
-    db.begin.return_value.__aexit__ = AsyncMock(return_value=None)
+    with (
+        patch("services.ticket_service.TicketRepository.create_ticket", new_callable=AsyncMock) as create_ticket,
+        patch("services.ticket_service.MessageRepository.create_message", new_callable=AsyncMock) as create_message,
+    ):
+        create_ticket.return_value = ticket
 
-    current_user = type("User", (), {"id": 1})()
+        result = await TicketService.create_ticket(db=db, data=data, files=[], current_user=current_user)
 
-    data = type("Data", (), {
-        "content": "hello",
-        "model_dump": lambda self=None: {
-            "subject": "test",
-            "priority": "high",
-            "content": "hello"
-        }
-    })()
-
-    fake_ticket = type("Ticket", (), {"id": 10, "uuid": "abc"})()
-
-    with patch(
-        "services.ticket_service.TicketRepository.create_ticket",
-        new_callable=AsyncMock
-    ) as mock_create_ticket, patch(
-        "services.ticket_service.MessageRepository.create_message",
-        new_callable=AsyncMock
-    ) as mock_create_message:
-
-        mock_create_ticket.return_value = fake_ticket
-        mock_create_message.return_value = None
-
-        result = await TicketService.create_ticket(
+        create_ticket.assert_awaited_once()
+        create_message.assert_awaited_once_with(
             db=db,
-            data=data,
-            current_user=current_user
+            data={"content": "hello", "ticket_id": 10, "sender_id": 1, "attachment_files": None},
         )
-
-        mock_create_ticket.assert_called_once()
-        mock_create_message.assert_called_once_with(
-            db=db,
-            data={
-                "content": "hello",
-                "ticket_id": 10,
-                "sender_id": 1
-            }
-        )
-
-        assert result == fake_ticket
+        db.commit.assert_awaited_once()
+        assert result == ticket

@@ -1,5 +1,4 @@
 from pydantic import BaseModel
-from typing import Optional
 
 class UserRegisterSchema(BaseModel):
     username: str
@@ -7,7 +6,6 @@ class UserRegisterSchema(BaseModel):
     email: str
     phone: str
     password: str
-    role: str = "user"
     
 class UserLoginSchema(BaseModel):
     username: str

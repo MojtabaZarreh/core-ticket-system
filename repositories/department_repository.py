@@ -58,4 +58,3 @@ class DepartmentRepository:
             department_id=department_id
         )
         db.add(user_department)
-        await db.commit()

@@ -9,7 +9,7 @@ class DepartmentCreateSchema(BaseModel):
 class DepartmentDetailSchema(BaseModel):
     id: int
     name: str
-    description: str
+    description: str | None
     is_active: bool
     
 class DepartmentListSchema(BaseModel):

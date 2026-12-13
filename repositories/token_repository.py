@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from models.token import RefreshToken, BlackListedToken
+from models.token import RefreshToken
 from sqlalchemy import select
 from core.redis import redis_client
 
@@ -8,8 +8,7 @@ class TokenRepository:
     async def generate_refresh_token(db: AsyncSession, token: str, user_id: int):
         refresh_token = RefreshToken(user_id=user_id, token=token)
         db.add(refresh_token)
-        await db.commit()
-        await db.refresh(refresh_token)
+        await db.flush()
         return refresh_token
     
     @staticmethod

@@ -1,8 +1,17 @@
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
 import pytest
+from fastapi import BackgroundTasks, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 import core.security as security
 from jwt import InvalidTokenError
 from unittest.mock import AsyncMock, patch
-from services.auth_service import AuthService
+from dependencies.auth import get_current_user
+from models.user import Role
+from schemas.auth import UserRegisterSchema
+from schemas.user import UserUpdateSchema
+from services.auth_service import AuthService, InvalidCredentials
 
 
 def test_token_with_mock_settings(monkeypatch):
@@ -52,6 +61,7 @@ async def test_login_success():
         "id": 1,
         "username": "user-uuid-1234",
         "uuid": "user-uuid-1234",
+        "is_active": True,
         "hashed_password": hashed_password
     })
 
@@ -67,7 +77,62 @@ async def test_login_success():
     ), patch(
         "services.auth_service.create_access_token",
         return_value="fake-token",
+    ), patch(
+        "services.auth_service.TokenRepository.generate_refresh_token",
+        new_callable=AsyncMock,
+        return_value=SimpleNamespace(token="refresh-token"),
     ):
-
         result = await AuthService.login(db, "user-uuid-1234", "1234")
         assert result["access_token"] == "fake-token"
+
+
+@pytest.mark.asyncio
+async def test_public_registration_creates_a_regular_user():
+    data = UserRegisterSchema(
+        username="customer", full_name="Customer", email="customer@example.test",
+        phone="5550100", password="password-for-test",
+    )
+    db = AsyncMock()
+    with (
+        patch("services.auth_service.UserRepository.create_user", new_callable=AsyncMock) as create_user,
+        patch("services.auth_service.AuthService.send_verify_code", new_callable=AsyncMock),
+    ):
+        await AuthService.register(db, data, BackgroundTasks())
+
+    assert create_user.await_args.kwargs["data"].role == Role.USER
+    assert "role" not in UserRegisterSchema.model_fields
+    db.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_inactive_account_cannot_use_an_existing_access_token():
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials=security.create_access_token({"sub": "inactive-user"})
+    )
+    with (
+        patch("dependencies.auth.TokenRepository.is_token_blacklisted", new_callable=AsyncMock, return_value=False),
+        patch("dependencies.auth.UserRepository.get_user_by_uuid", new_callable=AsyncMock,
+              return_value=SimpleNamespace(is_active=False)),
+        pytest.raises(HTTPException) as error,
+    ):
+        await get_current_user(credentials, AsyncMock())
+    assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_inactive_account_cannot_rotate_an_existing_refresh_token():
+    token = SimpleNamespace(id=1, user_id=2, is_revoked=False, expires_at=datetime.utcnow() + timedelta(days=1))
+    db = AsyncMock()
+    with (
+        patch("services.auth_service.TokenRepository.get_refresh_token", new_callable=AsyncMock, return_value=token),
+        patch("services.auth_service.UserRepository.get_user_by_id", new_callable=AsyncMock,
+              return_value=SimpleNamespace(is_active=False)),
+        pytest.raises(InvalidCredentials),
+    ):
+        await AuthService.refresh(db, "test-refresh-token")
+    db.execute.assert_not_awaited()
+    db.commit.assert_not_awaited()
+
+
+def test_email_verification_is_managed_separately_from_profile_updates():
+    assert "is_email_verified" not in UserUpdateSchema.model_fields
