@@ -1,6 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.message import Message
-from schemas.message import MessageCreateSchema
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -11,7 +10,7 @@ class MessageRepository:
         return result.scalars().all()
         
     @staticmethod
-    async def create_message(db: AsyncSession, data: MessageCreateSchema) -> Message:
+    async def create_message(db: AsyncSession, data: dict) -> Message:
         message = Message(
             content=data['content'],
             ticket_id=data['ticket_id'],

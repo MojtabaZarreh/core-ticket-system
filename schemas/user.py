@@ -35,7 +35,6 @@ class UserUpdateSchema(BaseModel):
     phone: Optional[str] = None
     password: Optional[str] = None
     full_name: Optional[str] = None
-    is_email_verified: Optional[bool] = False
     
 class UserUpdateResponseSchema(BaseModel):
     detail: str
@@ -44,11 +43,3 @@ class UserUpdateResponseSchema(BaseModel):
 class UserCreateResponseSchema(BaseModel):
     detail: str
     data: UserResponseSchema
-    
-class UserCacheSchema(BaseModel):
-    id: int
-    uuid: str
-    username: str
-    email: str
-    is_active: bool
-    role: str

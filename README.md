@@ -38,9 +38,9 @@
 - 🚪 **Role-based access control** (`admin`, `user`, `agent`) enforced via FastAPI dependencies
 - ✉️ **Email verification** on registration (Resend API + Redis-backed one-time codes)
 - 🎫 **Ticket workflow** - creation, threaded replies, auto-assignment to the first responding admin, and closing
-- 📎 **File attachments** on tickets and messages, stored on a date-partitioned disk path and served statically
+- 📎 **File attachments** on tickets and messages, stored on disk under date-partitioned paths and served through an authenticated download endpoint
 - 🏢 **Department routing** for organizing tickets by team
-- ⚡ **Redis-backed user cache** and access-token blacklist for fast, revocable auth checks
+- ⚡ **Redis-backed access-token blacklist** for revocable auth checks
 - 📝 **Structured request logging** middleware with request IDs and timing
 - 🐳 **Docker Compose** stack (API + PostgreSQL + Redis) with automatic migrations on startup
 
@@ -168,6 +168,8 @@ docker compose up --build
 | PostgreSQL 16 | `ticket_postgres` | `5432` |
 | Redis 7 | `ticket_redis` | `6379` |
 
+The sample environment uses the Compose service hostnames and the development database settings. Set the JWT secret and Resend key in your local `.env` file.
+
 The app container runs `alembic upgrade head` before starting Uvicorn, so migrations apply automatically on every startup. Uploaded files and logs persist via the `./uploads` and `./logs` bind mounts.
 
 Once running, visit:
@@ -183,6 +185,7 @@ pipenv install --dev
 
 # 2. Provide a running PostgreSQL and Redis instance, and a .env file
 cp .env.example .env
+# Set DATABASE_URL and REDIS_HOST to localhost (or your local services' hosts).
 
 # 3. Apply migrations
 pipenv run alembic upgrade head
@@ -254,7 +257,7 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 
 ### Request Authentication
 
-`get_current_user` decodes the bearer JWT, rejects blacklisted tokens, and resolves the user via a **Redis-backed cache** (10-minute TTL) before falling back to PostgreSQL — keeping authenticated requests fast without hitting the database every time.
+`get_current_user` decodes the bearer JWT, rejects blacklisted tokens, and loads the user's current role and active status from PostgreSQL on each authenticated request.
 
 ### Authorization
 
@@ -264,7 +267,7 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 current_user = Depends(require_roles(Role.ADMIN, Role.USER))
 ```
 
-Object-level checks (e.g. "can this user view this specific ticket") are additionally enforced inside route handlers.
+Users can access their own tickets. Admins can access tickets in departments they belong to and legacy tickets without a department. The same scope applies to lists, details, replies, closing, and downloads.
 
 ---
 
@@ -306,10 +309,12 @@ Base path: `/api/v1` · Full interactive docs at **`/docs`** (Swagger) or **`/re
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `POST` | `/` | user | Create a ticket with an initial message and optional attachments. |
-| `GET` | `/` | user, admin | List tickets (own tickets for users, all for admins). |
-| `POST` | `/{ticket_uuid}` | owner, admin | Reply to a ticket, with optional attachments. |
+| `GET` | `/` | user, admin | List tickets the caller can access. |
+| `POST` | `/{ticket_uuid}` | owner, admin | Reply to an accessible ticket, with optional attachments. |
 | `GET` | `/{ticket_uuid}` | owner, admin | Get full ticket detail with its message thread. |
-| `PATCH` | `/{ticket_uuid}/close` | admin | Close a ticket. |
+| `PATCH` | `/{ticket_uuid}/close` | admin | Close an accessible ticket. |
+
+Attachment paths remain under `/uploads/`. Send the bearer token in the `Authorization` header when downloading a file. Browsers can fetch the file with that header and use the returned blob for a preview or download.
 
 ---
 

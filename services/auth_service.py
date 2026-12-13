@@ -1,97 +1,85 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from repositories.user_repository import UserRepository
-from repositories.token_repository import TokenRepository
-from core.security import verify_password, create_access_token, create_refresh_token
-from datetime import datetime
-from sqlalchemy import update
-from models.token import RefreshToken
-from datetime import datetime
-from schemas.auth import UserRegisterSchema
-import random
-from core.redis import redis_client
+import secrets
+from datetime import datetime, timezone
+
 from fastapi import BackgroundTasks
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.redis import redis_client
+from core.security import create_access_token, create_refresh_token, verify_password
+from models.token import RefreshToken
+from models.user import Role
+from repositories.token_repository import TokenRepository
+from repositories.user_repository import UserRepository
+from schemas.auth import UserRegisterSchema
+from schemas.user import UserCreateSchema
 from tasks.email_tasks import send_email_in_background
+
 
 class InvalidCredentials(Exception):
     pass
 
-class AuthService:        
+
+class AuthService:
     @staticmethod
     async def login(db: AsyncSession, username: str, password: str):
         user = await UserRepository.get_user_by_username(db, username)
-        
-        if not user:
-            raise InvalidCredentials()
-        
-        if user.is_active is False:
+        if not user or not user.is_active or not verify_password(password, user.hashed_password):
             raise InvalidCredentials()
 
-        if not verify_password(password, user.hashed_password):
-            raise InvalidCredentials()
-
-        access_token = create_access_token(
-            {
-                "id": user.id,
-                "sub": user.uuid
-            }
+        access_token = create_access_token({"id": user.id, "sub": user.uuid})
+        refresh_token = await TokenRepository.generate_refresh_token(
+            db=db, token=create_refresh_token(), user_id=user.id
         )
-        
-        raw_token = create_refresh_token()
-        refresh_token = await TokenRepository.generate_refresh_token(db=db, token=raw_token, user_id=user.id)
-        
-        return {
-            "access_token": access_token,
-            "refresh_token": refresh_token.token
-        }
+        await db.commit()
+        return {"access_token": access_token, "refresh_token": refresh_token.token}
 
     @staticmethod
-    async def refresh(db:AsyncSession,refresh_token:str):
-        db_refresh_token=await TokenRepository.get_refresh_token(db=db,token=refresh_token)
-        if db_refresh_token is None:
-            raise InvalidCredentials()
-        
-        if db_refresh_token.expires_at < datetime.utcnow():
+    async def refresh(db: AsyncSession, refresh_token: str):
+        current_token = await TokenRepository.get_refresh_token(db=db, token=refresh_token)
+        if current_token is None or current_token.is_revoked or current_token.expires_at <= datetime.utcnow():
             raise InvalidCredentials()
 
-        stmt=update(RefreshToken).where(RefreshToken.id==db_refresh_token.id,RefreshToken.is_revoked==False).values(is_revoked=True)
-        result=await db.execute(stmt)
+        user = await UserRepository.get_user_by_id(db=db, data=current_token.user_id)
+        if user is None or not user.is_active:
+            raise InvalidCredentials()
+
+        access_token = create_access_token({"id": user.id, "sub": user.uuid})
+        result = await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.id == current_token.id, RefreshToken.is_revoked.is_(False))
+            .values(is_revoked=True)
+            .returning(RefreshToken.id)
+        )
+        if result.scalar_one_or_none() is None:
+            raise InvalidCredentials()
+
+        new_token = await TokenRepository.generate_refresh_token(
+            db=db, token=create_refresh_token(), user_id=user.id
+        )
         await db.commit()
+        return {"access_token": access_token, "refresh_token": new_token.token}
 
-        if result.rowcount==0:
-            raise InvalidCredentials()
-
-        token=create_refresh_token()
-        new_refresh_token=await TokenRepository.generate_refresh_token(db=db, token=token, user_id=db_refresh_token.user_id)
-
-        user=await UserRepository.get_user_by_id(db=db,data=db_refresh_token.user_id)
-        if user is None:
-            raise InvalidCredentials()
-
-        access_token = create_access_token({"id":user.id,
-                                            "sub":user.uuid})
-
-        return {
-            "access_token":access_token,
-            "refresh_token":new_refresh_token.token
-            }
-        
     @staticmethod
     async def logout(db: AsyncSession, jti: str, exp: int, refresh_token: str):
-        ttl = exp - int(datetime.utcnow().timestamp())
-        await TokenRepository.block_access_token(jti=jti, ttl=ttl)
+        ttl = exp - int(datetime.now(timezone.utc).timestamp())
+        if ttl > 0:
+            await TokenRepository.block_access_token(jti=jti, ttl=ttl)
         await TokenRepository.delete_refresh_token(db=db, token=refresh_token)
-    
+
     @staticmethod
     async def send_verify_code(user_email: str, background_tasks: BackgroundTasks):
-        verify_code = random.randint(100000, 999999) 
+        verify_code = 100000 + secrets.randbelow(900000)
         try:
             await redis_client.set(f"verify_email:{user_email}", verify_code, ex=200)
             background_tasks.add_task(send_email_in_background, user_email, verify_code)
-        except Exception as e:
-            print(f"Redis Error: {e}")
-        
+        except Exception as exc:
+            print(f"Redis Error: {exc}")
+
     @staticmethod
     async def register(db: AsyncSession, data: UserRegisterSchema, background_tasks: BackgroundTasks):
-        user = await UserRepository.create_user(db=db, data=data)
+        user_data = UserCreateSchema(**data.model_dump(), role=Role.USER)
+        user = await UserRepository.create_user(db=db, data=user_data)
+        await db.commit()
         await AuthService.send_verify_code(user.email, background_tasks)
         return user

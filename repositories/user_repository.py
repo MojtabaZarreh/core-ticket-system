@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
 from schemas.user import UserCreateSchema, UserUpdateSchema
-from sqlalchemy import select
+from sqlalchemy import select, update
 from core.security import hash_password
 
 
@@ -44,10 +44,21 @@ class UserRepository:
         )
 
         db.add(user)
-        await db.commit()
-        await db.refresh(user)
+        await db.flush()
         return user
     
+    @staticmethod
+    async def mark_email_verified(db: AsyncSession, email: str) -> bool:
+        result = await db.execute(
+            update(User)
+            .where(User.email == email)
+            .values(is_email_verified=True)
+            .returning(User.id)
+        )
+        user_id = result.scalar_one_or_none()
+        await db.commit()
+        return user_id is not None
+
     @staticmethod
     async def get_all_users(db: AsyncSession) -> list[User]:
         result = await db.execute(select(User))
@@ -62,6 +73,8 @@ class UserRepository:
             return None
         
         update_data = data.model_dump(exclude_unset=True, exclude_none=True)
+        if update_data.get("email", user.email) != user.email:
+            update_data["is_email_verified"] = False
         if "password" in update_data:
             update_data["hashed_password"] = hash_password(update_data.pop("password"))
         
