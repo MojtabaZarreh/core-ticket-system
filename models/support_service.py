@@ -10,3 +10,4 @@ class SupportService(Base):
     slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     domain: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     is_active: Mapped[bool] = mapped_column(nullable=False, default=true())
+    api_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)

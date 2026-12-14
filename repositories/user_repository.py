@@ -65,15 +65,15 @@ class UserRepository:
         return result.scalars().all()
     
     @staticmethod
-    async def has_users(db: AsyncSession) -> bool:
-        result = await db.execute(select(User).limit(1))
-        return result.scalar_one_or_none() is not None
+    async def has_admin(db: AsyncSession) -> bool:
+        stmt = select(User.id).where(User.role == Role.ADMIN).limit(1)
+        return (await db.scalar(stmt)) is not None
     
     @staticmethod
     async def create_initial_superuser(db: AsyncSession, data: UserCreateSchema) -> User | None:
         async with db.begin():
             await db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
-            if await UserRepository.has_users(db):
+            if await UserRepository.has_admin(db):
                 return None
             data.role = Role.ADMIN
             return await UserRepository.create_user(db=db, data=data)
