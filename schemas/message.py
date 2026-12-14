@@ -6,7 +6,7 @@ from schemas.user import UserDetailSchema
 class MessageListSchema(BaseModel):
     content: str
     attachment_files: Optional[List[Dict]] = None
-    sender: UserDetailSchema = Field(validation_alias="user")
+    sender: UserDetailSchema | None = Field(validation_alias="user")
     ticket_id: int
     created_at: datetime
         

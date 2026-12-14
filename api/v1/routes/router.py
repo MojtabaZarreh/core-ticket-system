@@ -4,6 +4,7 @@ from .auth import router as auth_router
 from .ticket import router as ticket_router
 from .department import router as department_router
 from .support_service import router as support_service_router
+from .integration import router as integration_router
 
 api_router = APIRouter()
 
@@ -12,3 +13,4 @@ api_router.include_router(support_service_router, prefix="/support-services", ta
 api_router.include_router(user_router, prefix="/users", tags=["users"])
 api_router.include_router(ticket_router, prefix="/tickets", tags=["tickets"])
 api_router.include_router(department_router, prefix="/departments", tags=["departments"])
+api_router.include_router(integration_router, prefix="/integrations")
