@@ -1,4 +1,4 @@
-from sqlalchemy import cast, or_, select, update
+from sqlalchemy import cast, or_, select, true, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -15,6 +15,8 @@ class TicketRepository:
     def visible_to(user: User) -> ColumnElement[bool]:
         if user.role != Role.ADMIN:
             return Ticket.user_id == user.id
+        if user.has_global_ticket_access:
+            return true()
 
         is_department_member = (
             select(UserDepartment.id)
