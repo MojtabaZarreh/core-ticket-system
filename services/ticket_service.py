@@ -77,6 +77,26 @@ class TicketService:
         ]
 
     @staticmethod
+    async def get_external_ticket(
+        db: AsyncSession,
+        ticket_uuid: str,
+        support_service_id: int,
+        external_user_id: str,
+        *,
+        lock: bool = False,
+    ) -> Ticket:
+        ticket = await TicketRepository.get_external_ticket_by_uuid(
+            db=db,
+            ticket_uuid=ticket_uuid,
+            support_service_id=support_service_id,
+            external_user_id=external_user_id,
+            lock=lock,
+        )
+        if ticket is None:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        return ticket
+
+    @staticmethod
     async def get_ticket_by_uuid(db: AsyncSession, ticket_uuid: str, current_user: User) -> Ticket:
         ticket = await TicketRepository.get_ticket_by_uuid(db=db, ticket_uuid=ticket_uuid, user=current_user)
         if ticket is None:

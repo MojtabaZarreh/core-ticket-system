@@ -323,8 +323,10 @@ Attachment paths remain under `/uploads/`. Send the bearer token in the `Authori
 |---|---|---|
 | `POST` | `/integrations/tickets` | Create a ticket and its first message. The JSON body contains `subject`, `content`, and optional `priority`. |
 | `GET` | `/integrations/tickets` | List the caller's tickets for the active service and external user. Supports `limit` and `offset`. |
+| `GET` | `/integrations/tickets/{ticket_uuid}` | Read an owned ticket and its messages in chronological order. |
+| `POST` | `/integrations/tickets/{ticket_uuid}/messages` | Add a text reply to an owned ticket. The JSON body contains `content`. Closed tickets return `409`. |
 
-Both endpoints require `X-Support-Service-Key` and `X-External-User-Id`. The product backend reads the user ID from its authenticated session and sends both headers over HTTPS. Store the service key on that backend. Each service has a separate namespace for its user IDs.
+Integration endpoints require `X-Support-Service-Key` and `X-External-User-Id`. The product backend reads the user ID from its authenticated session and sends both headers over HTTPS. Store the service key on that backend. Each service has a separate namespace for its user IDs. Ticket details and replies return `404` for tickets outside that ownership scope. The external response identifies senders as `customer` or `support`.
 
 External tickets enter the admin queue without a department. The existing admin list can filter those tickets by `support_service_id`. In ticket details, external messages have `sender` set to `null` and their owner is identified by the ticket's `external_user_id`.
 

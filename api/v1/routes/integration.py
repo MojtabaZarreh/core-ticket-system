@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.base import get_db
@@ -8,7 +8,9 @@ from dependencies.support_service_auth import get_current_support_service
 from models.support_service import SupportService
 from models.ticket import Ticket
 from repositories.ticket_repository import TicketRepository
-from schemas.ticket import ExternalTicketCreateSchema, TicketCreateResponse
+from schemas.message import ExternalMessageResponse, ExternalReplyCreateSchema
+from schemas.ticket import ExternalTicketCreateSchema, ExternalTicketDetailResponse, TicketCreateResponse
+from services.message_service import MessageService
 from services.ticket_service import TicketService
 
 
@@ -39,9 +41,11 @@ async def list_external_tickets(
     external_user_id: ExternalUserID,
     service: CurrentService,
     db: Database,
+    response: Response,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Ticket]:
+    response.headers["Cache-Control"] = "private, no-store"
     return await TicketRepository.list_external_tickets(
         db=db,
         support_service_id=service.id,
@@ -49,3 +53,43 @@ async def list_external_tickets(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/tickets/{ticket_uuid}", response_model=ExternalTicketDetailResponse)
+async def read_external_ticket(
+    ticket_uuid: str,
+    external_user_id: ExternalUserID,
+    service: CurrentService,
+    db: Database,
+    response: Response,
+) -> ExternalTicketDetailResponse:
+    ticket = await TicketService.get_external_ticket(
+        db=db,
+        ticket_uuid=ticket_uuid,
+        support_service_id=service.id,
+        external_user_id=external_user_id,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return ExternalTicketDetailResponse.from_ticket(ticket)
+
+
+@router.post(
+    "/tickets/{ticket_uuid}/messages",
+    response_model=ExternalMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def reply_to_external_ticket(
+    ticket_uuid: str,
+    data: ExternalReplyCreateSchema,
+    external_user_id: ExternalUserID,
+    service: CurrentService,
+    db: Database,
+) -> ExternalMessageResponse:
+    message = await MessageService.create_external_reply(
+        db=db,
+        ticket_uuid=ticket_uuid,
+        support_service_id=service.id,
+        external_user_id=external_user_id,
+        data=data,
+    )
+    return ExternalMessageResponse.from_message(message)

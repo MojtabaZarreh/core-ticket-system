@@ -1,9 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Literal, Optional
+from typing import Literal, Optional, TYPE_CHECKING
 from datetime import datetime
-from schemas.message import MessageListSchema
+from schemas.message import ExternalMessageResponse, MessageListSchema
 from schemas.department import DepartmentDetailSchema
 from schemas.support_service import SupportServiceSummary
+
+if TYPE_CHECKING:
+    from models.ticket import Ticket
 
 class TicketDetailSchema(BaseModel):
     id: int
@@ -39,6 +42,25 @@ class TicketCreateResponse(BaseModel):
     priority: str
     status: str
     
+class ExternalTicketDetailResponse(TicketCreateResponse):
+    created_at: datetime
+    updated_at: datetime
+    messages: list[ExternalMessageResponse]
+
+    @classmethod
+    def from_ticket(cls, ticket: "Ticket") -> "ExternalTicketDetailResponse":
+        messages = sorted(ticket.messages, key=lambda message: (message.created_at, message.id))
+        return cls(
+            uuid=ticket.uuid,
+            subject=ticket.subject,
+            priority=ticket.priority,
+            status=ticket.status,
+            created_at=ticket.created_at,
+            updated_at=ticket.updated_at,
+            messages=[ExternalMessageResponse.from_message(message) for message in messages],
+        )
+
+
 class TicketResponseSchema(BaseModel):
     detail: str
     data: TicketCreateResponse
