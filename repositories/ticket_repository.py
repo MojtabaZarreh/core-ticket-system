@@ -68,8 +68,7 @@ class TicketRepository:
         stmt = (
             select(Ticket)
             .where(
-                Ticket.support_service_id == support_service_id,
-                Ticket.external_user_id == external_user_id,
+                *TicketRepository._external_owner_conditions(support_service_id, external_user_id)
             )
             .order_by(Ticket.created_at.desc(), Ticket.id.desc())
             .offset(offset)
@@ -113,3 +112,17 @@ class TicketRepository:
             .where(Ticket.id == ticket_id, Ticket.assigned_agent_id.is_(None), Ticket.status == Status.OPEN)
             .values(assigned_agent_id=user_id, status=Status.IN_PROGRESS)
         )
+
+    @staticmethod
+    def _external_owner_conditions(support_service_id: int, external_user_id: str,) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+        return (
+            Ticket.support_service_id == support_service_id,
+            Ticket.external_user_id == external_user_id,
+        )
+
+    @staticmethod
+    async def get_external_ticket_by_uuid(db: AsyncSession, ticket_uuid: str, support_service_id: int, external_user_id: str) -> Ticket | None:
+        stmt = (select(Ticket).options(selectinload(Ticket.messages).where(Ticket.uuid == ticket_uuid,
+                                    *TicketRepository._external_owner_conditions(support_service_id, external_user_id))))
+        return await db.scalar(stmt)
+        
