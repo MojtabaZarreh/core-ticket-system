@@ -303,6 +303,7 @@ Base path: `/api/v1` · Full interactive docs at **`/docs`** (Swagger) or **`/re
 | `POST` | `/` | admin | Create a department. |
 | `PATCH` | `/{department_id}` | admin | Update a department. |
 | `DELETE` | `/{department_id}` | admin | Delete a department. |
+| `POST` | `/{department_id}?user_id={user_id}` | admin | Assign an existing user to a department. Repeat requests keep one membership. |
 
 ### Tickets — `/tickets`
 

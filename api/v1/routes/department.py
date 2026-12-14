@@ -33,6 +33,11 @@ async def delete_department(department_id: int, db: AsyncSession = Depends(get_d
     await DepartmentService.delete_department(db=db, department_id=department_id)
     return {"detail": "Department deleted successfully"}
 
-@router.post("/{department_id}")
-async def assign_user_to_department(department_id: int, user_id: int, db: AsyncSession = Depends(get_db), dependencies=Depends(require_roles(Role.ADMIN))):
+@router.post("/{department_id}", dependencies=[Depends(require_roles(Role.ADMIN))])
+async def assign_user_to_department(
+    department_id: int,
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
     await DepartmentService.assign_user_to_department(db=db, department_id=department_id, user_id=user_id)
+    return {"detail": "User assigned to department"}

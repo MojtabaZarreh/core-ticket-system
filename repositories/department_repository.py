@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.department import Department, UserDepartment
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
 class DepartmentRepository:
@@ -10,6 +11,10 @@ class DepartmentRepository:
         result = await db.execute(stmt)
         return result.scalars().all()
     
+    @staticmethod
+    async def get_department_by_id(db: AsyncSession, department_id: int) -> Department | None:
+        return await db.get(Department, department_id)
+
     @staticmethod
     async def create_department(db: AsyncSession, data: DepartmentCreateSchema) -> Department:
         department = Department(
@@ -26,8 +31,7 @@ class DepartmentRepository:
     
     @staticmethod
     async def update_department(db: AsyncSession, department_id: int, data: DepartmentUpdateSchema):
-        result = await db.execute(select(Department).where(Department.id==department_id))
-        department = result.scalar_one_or_none()
+        department = await DepartmentRepository.get_department_by_id(db=db, department_id=department_id)
         
         if not department:
             return None
@@ -44,17 +48,17 @@ class DepartmentRepository:
     
     @staticmethod 
     async def delete_department(db: AsyncSession, department_id: int):
-        result = await db.execute(select(Department).where(Department.id==department_id))
-        department = result.scalar_one_or_none()
+        department = await DepartmentRepository.get_department_by_id(db=db, department_id=department_id)
         
         if department:
             await db.delete(department)
             await db.commit()
-            
+
     @staticmethod
-    async def assign_user_to_department(db: AsyncSession, user_id: int, department_id: int):
-        user_department = UserDepartment(
-            user_id=user_id,
-            department_id=department_id
+    async def assign_user_to_department(db: AsyncSession, user_id: int, department_id: int) -> None:
+        stmt = (
+            insert(UserDepartment)
+            .values(user_id=user_id, department_id=department_id)
+            .on_conflict_do_nothing(constraint="uq_user_department")
         )
-        db.add(user_department)
+        await db.execute(stmt)
