@@ -2,6 +2,7 @@ from sqlalchemy import cast, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from models.department import UserDepartment
 from models.message import Message
@@ -11,16 +12,19 @@ from models.user import Role, User
 
 class TicketRepository:
     @staticmethod
-    def visible_to(user: User):
+    def visible_to(user: User) -> ColumnElement[bool]:
         if user.role != Role.ADMIN:
             return Ticket.user_id == user.id
 
         is_department_member = (
             select(UserDepartment.id)
-            .where(UserDepartment.user_id == user.id, UserDepartment.department_id == Ticket.assigned_department_id)
+            .where(
+                UserDepartment.user_id == user.id,
+                UserDepartment.department_id == Ticket.assigned_department_id,
+            )
+            .correlate(Ticket)
             .exists()
         )
-        print("priiiiiiiiiiiiiiiint:", user)
         return or_(Ticket.assigned_department_id.is_(None), is_department_member)
 
     @staticmethod
@@ -41,13 +45,17 @@ class TicketRepository:
     async def get_all_tickets(db: AsyncSession, user: User, support_service_id: int | None = None) -> list[Ticket]:
         stmt = (
             select(Ticket)
-            .options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department), selectinload(Ticket.support_service))
+            .options(
+                selectinload(Ticket.user),
+                selectinload(Ticket.assigned_agent),
+                selectinload(Ticket.assigned_department),
+                selectinload(Ticket.support_service),
+            )
             .where(TicketRepository.visible_to(user))
         )
         if support_service_id is not None:
             stmt = stmt.where(Ticket.support_service_id == support_service_id)
-        result = await db.execute(stmt)
-        return result.scalars().all()
+        return list((await db.scalars(stmt)).all())
 
     @staticmethod
     async def list_external_tickets(
