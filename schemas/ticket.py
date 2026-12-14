@@ -53,3 +53,14 @@ class TicketListSchema(BaseModel):
     assigned_department: str | None
     support_service: SupportServiceSummary | None = None
     created_at: datetime
+
+class ExternalTicketMessageResponse(BaseModel):
+    uuid: str
+    content: str
+    sender: Literal["customer", "support"]
+    created_at: datetime
+
+class ExternalTicketDetailResponse(TicketCreateResponse):
+    created_at: datetime
+    updated_at: datetime
+    messages: list[ExternalTicketMessageResponse]
