@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal, Optional
 from datetime import datetime
 from schemas.message import MessageListSchema
 from schemas.department import DepartmentDetailSchema
@@ -14,6 +14,7 @@ class TicketDetailSchema(BaseModel):
     assigned_agent_id: Optional[int] = None
     assigned_department: DepartmentDetailSchema | None = None
     messages: list[MessageListSchema]
+    external_user_id: str | None = None
     support_service: SupportServiceSummary | None = None
     created_at: datetime
     updated_at: datetime
@@ -24,6 +25,14 @@ class TicketCreateSchema(BaseModel):
     assigned_department_id: int
     content: str
         
+class ExternalTicketCreateSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1, max_length=3000)
+    priority: Literal["low", "medium", "high"] = "low"
+
+
 class TicketCreateResponse(BaseModel):
     uuid: str
     subject: str

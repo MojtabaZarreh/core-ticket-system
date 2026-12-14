@@ -27,15 +27,17 @@ class TicketRepository:
         ticket = Ticket(
             subject=data["subject"],
             priority=data["priority"],
-            assigned_department_id=data["assigned_department_id"],
+            assigned_department_id=data.get("assigned_department_id"),
             user_id=data["user_id"],
+            support_service_id=data.get("support_service_id"),
+            external_user_id=data.get("external_user_id"),
         )
         db.add(ticket)
         await db.flush()
         return ticket
 
     @staticmethod
-    async def get_all_tickets(db: AsyncSession, user: User, support_service_id: int = None) -> list[Ticket]:
+    async def get_all_tickets(db: AsyncSession, user: User, support_service_id: int | None = None) -> list[Ticket]:
         stmt = (
             select(Ticket)
             .options(selectinload(Ticket.user), selectinload(Ticket.assigned_agent), selectinload(Ticket.assigned_department), selectinload(Ticket.support_service))
@@ -45,6 +47,26 @@ class TicketRepository:
             stmt = stmt.where(Ticket.support_service_id == support_service_id)
         result = await db.execute(stmt)
         return result.scalars().all()
+
+    @staticmethod
+    async def list_external_tickets(
+        db: AsyncSession,
+        support_service_id: int,
+        external_user_id: str,
+        limit: int,
+        offset: int,
+    ) -> list[Ticket]:
+        stmt = (
+            select(Ticket)
+            .where(
+                Ticket.support_service_id == support_service_id,
+                Ticket.external_user_id == external_user_id,
+            )
+            .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+        return list((await db.scalars(stmt)).all())
 
     @staticmethod
     async def get_ticket_by_uuid(db: AsyncSession, ticket_uuid: str, user: User) -> Ticket | None:

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from schemas.ticket import TicketCreateSchema
+from schemas.ticket import ExternalTicketCreateSchema, TicketCreateSchema
 from services.ticket_service import TicketService
 
 
@@ -29,3 +29,68 @@ async def test_create_ticket_service():
         )
         db.commit.assert_awaited_once()
         assert result == ticket
+
+
+@pytest.mark.asyncio
+async def test_external_ticket_and_initial_message_use_the_external_owner():
+    db = AsyncMock()
+    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order")
+    ticket = SimpleNamespace(id=12)
+
+    with (
+        patch("services.ticket_service.TicketRepository.create_ticket", new_callable=AsyncMock) as create_ticket,
+        patch("services.ticket_service.MessageRepository.create_message", new_callable=AsyncMock) as create_message,
+    ):
+        create_ticket.return_value = ticket
+        result = await TicketService.create_external_ticket(
+            db=db, data=data, support_service_id=3, external_user_id="42"
+        )
+
+    create_ticket.assert_awaited_once_with(
+        db=db,
+        data={
+            "subject": "Order",
+            "content": "Please check my order",
+            "priority": "low",
+            "user_id": None,
+            "support_service_id": 3,
+            "external_user_id": "42",
+        },
+    )
+    create_message.assert_awaited_once_with(
+        db=db,
+        data={
+            "content": "Please check my order",
+            "ticket_id": 12,
+            "sender_id": None,
+            "attachment_files": None,
+        },
+    )
+    db.commit.assert_awaited_once()
+    assert result is ticket
+
+
+@pytest.mark.asyncio
+async def test_external_ticket_rolls_back_if_its_initial_message_cannot_be_saved():
+    db = AsyncMock()
+    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order")
+
+    with (
+        patch(
+            "services.ticket_service.TicketRepository.create_ticket",
+            new_callable=AsyncMock,
+            return_value=SimpleNamespace(id=12),
+        ),
+        patch(
+            "services.ticket_service.MessageRepository.create_message",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("Could not save message"),
+        ),
+        pytest.raises(RuntimeError, match="Could not save message"),
+    ):
+        await TicketService.create_external_ticket(
+            db=db, data=data, support_service_id=3, external_user_id="42"
+        )
+
+    db.rollback.assert_awaited_once()
+    db.commit.assert_not_awaited()

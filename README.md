@@ -267,7 +267,7 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 current_user = Depends(require_roles(Role.ADMIN, Role.USER))
 ```
 
-Users can access their own tickets. Admins can access tickets in departments they belong to and legacy tickets without a department. The same scope applies to lists, details, replies, closing, and downloads.
+Users can access their own tickets. Admins can access tickets in departments they belong to and tickets without a department. The same scope applies to lists, details, replies, closing, and downloads.
 
 ---
 
@@ -315,6 +315,17 @@ Base path: `/api/v1` · Full interactive docs at **`/docs`** (Swagger) or **`/re
 | `PATCH` | `/{ticket_uuid}/close` | admin | Close an accessible ticket. |
 
 Attachment paths remain under `/uploads/`. Send the bearer token in the `Authorization` header when downloading a file. Browsers can fetch the file with that header and use the returned blob for a preview or download.
+
+### Product integrations
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/integrations/tickets` | Create a ticket and its first message. The JSON body contains `subject`, `content`, and optional `priority`. |
+| `GET` | `/integrations/tickets` | List the caller's tickets for the active service and external user. Supports `limit` and `offset`. |
+
+Both endpoints require `X-Support-Service-Key` and `X-External-User-Id`. The product backend reads the user ID from its authenticated session and sends both headers over HTTPS. Store the service key on that backend. Each service has a separate namespace for its user IDs.
+
+External tickets enter the admin queue without a department. The existing admin list can filter those tickets by `support_service_id`. In ticket details, external messages have `sender` set to `null` and their owner is identified by the ticket's `external_user_id`.
 
 ---
 

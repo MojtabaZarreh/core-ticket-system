@@ -5,17 +5,38 @@ from models.ticket import Status, Ticket
 from models.user import User
 from repositories.message_repository import MessageRepository
 from repositories.ticket_repository import TicketRepository
-from schemas.ticket import TicketCreateSchema
+from schemas.ticket import ExternalTicketCreateSchema, TicketCreateSchema
 from storage.file_storage import FileStorage
 
 
 class TicketService:
     @staticmethod
-    async def create_ticket(db: AsyncSession, files: list[UploadFile], data: TicketCreateSchema, current_user: User):
+    async def create_ticket(
+        db: AsyncSession, files: list[UploadFile], data: TicketCreateSchema, current_user: User
+    ) -> Ticket:
+        ticket_data = data.model_dump()
+        ticket_data["user_id"] = current_user.id
+        return await TicketService._create_ticket(db=db, files=files, ticket_data=ticket_data)
+
+    @staticmethod
+    async def create_external_ticket(
+        db: AsyncSession,
+        data: ExternalTicketCreateSchema,
+        support_service_id: int,
+        external_user_id: str,
+    ) -> Ticket:
+        ticket_data = data.model_dump()
+        ticket_data.update(
+            user_id=None,
+            support_service_id=support_service_id,
+            external_user_id=external_user_id,
+        )
+        return await TicketService._create_ticket(db=db, files=[], ticket_data=ticket_data)
+
+    @staticmethod
+    async def _create_ticket(db: AsyncSession, files: list[UploadFile], ticket_data: dict) -> Ticket:
         attachments = []
         try:
-            ticket_data = data.model_dump()
-            ticket_data["user_id"] = current_user.id
             ticket = await TicketRepository.create_ticket(db=db, data=ticket_data)
             for file in files:
                 path = await FileStorage.save(file=file)
@@ -24,9 +45,9 @@ class TicketService:
             await MessageRepository.create_message(
                 db=db,
                 data={
-                    "content": data.content,
+                    "content": ticket_data["content"],
                     "ticket_id": ticket.id,
-                    "sender_id": current_user.id,
+                    "sender_id": ticket_data["user_id"],
                     "attachment_files": attachments or None,
                 },
             )
@@ -38,7 +59,7 @@ class TicketService:
             raise
 
     @staticmethod
-    async def get_all_tickets(db: AsyncSession, current_user: User, support_service_id: int = None):
+    async def get_all_tickets(db: AsyncSession, current_user: User, support_service_id: int | None = None):
         tickets = await TicketRepository.get_all_tickets(db=db, user=current_user, support_service_id=support_service_id)
         return [
             {
@@ -46,7 +67,7 @@ class TicketService:
                 "subject": ticket.subject,
                 "status": ticket.status,
                 "priority": ticket.priority,
-                "user": ticket.user.full_name,
+                "user": ticket.user.full_name if ticket.user else ticket.external_user_id,
                 "assigned_department": ticket.assigned_department.name if ticket.assigned_department else None,
                 "assigned_agent": ticket.assigned_agent.full_name if ticket.assigned_agent else None,
                 "support_service": ticket.support_service,
