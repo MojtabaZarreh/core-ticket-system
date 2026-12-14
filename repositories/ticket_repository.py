@@ -20,6 +20,7 @@ class TicketRepository:
             .where(UserDepartment.user_id == user.id, UserDepartment.department_id == Ticket.assigned_department_id)
             .exists()
         )
+        print("priiiiiiiiiiiiiiiint:", user)
         return or_(Ticket.assigned_department_id.is_(None), is_department_member)
 
     @staticmethod

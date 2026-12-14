@@ -27,3 +27,7 @@ class DepartmentService:
     @staticmethod
     async def delete_department(db: AsyncSession, department_id: int):
         return await DepartmentRepository.delete_department(db=db, department_id=department_id)
+
+    @staticmethod
+    async def assign_user_to_department(db: AsyncSession, department_id: int, user_id: int):
+         return await DepartmentRepository.assign_user_to_department(db=db, department_id=department_id, user_id=user_id)

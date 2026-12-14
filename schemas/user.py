@@ -19,6 +19,7 @@ class UserDetailSchema(BaseModel):
     email: str
     
 class UserResponseSchema(BaseModel):
+    id: int
     uuid: str
     username: str
     email: str
