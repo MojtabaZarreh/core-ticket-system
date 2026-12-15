@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.base import get_db
+from dependencies.pagination import PageLimit, PageOffset
 from schemas.ticket import TicketCreateSchema, TicketResponseSchema, TicketListSchema, TicketDetailSchema
 from services.ticket_service import TicketService
 from dependencies.permissions import require_roles
@@ -12,10 +15,10 @@ router = APIRouter(tags=["tickets"])
 
 @router.post("/", response_model=TicketResponseSchema)
 async def create_ticket(
-    content: str = Form(...),
-    subject: str = Form(...),
-    assigned_department_id: int = Form(...),
-    priority: str = Form(...),
+    content: str = Form(..., min_length=1, max_length=3000),
+    subject: str = Form(..., min_length=1, max_length=255),
+    assigned_department_id: int = Form(..., gt=0, le=2_147_483_647),
+    priority: Literal["low", "medium", "high"] = Form(...),
     files: list[UploadFile] = File(default=[]),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(Role.USER))
@@ -34,22 +37,32 @@ async def create_ticket(
     }
     
 @router.get("/", response_model=list[TicketListSchema])
-async def get_all_tickets(support_service_id: int | None = Query(default=None, gt=0), db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_roles(Role.ADMIN, Role.USER)),):
-    return await TicketService.get_all_tickets(
+async def get_all_tickets(
+    response: Response,
+    support_service_id: int | None = Query(default=None, gt=0, le=2_147_483_647),
+    limit: PageLimit = 50,
+    offset: PageOffset = 0,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(Role.ADMIN, Role.USER, Role.SUPERUSER)),
+):
+    tickets, total = await TicketService.get_all_tickets(
         db=db,
         current_user=current_user,
         support_service_id=support_service_id,
+        limit=limit,
+        offset=offset,
     )
+    response.headers["X-Total-Count"] = str(total)
+    return tickets
 
 
 @router.post("/{ticket_uuid}", response_model=MessageCreateResponseSchema)
 async def send_message(
     ticket_uuid: str,
-    content: str = Form(...),
+    content: str = Form(..., min_length=1, max_length=3000),
     files: list[UploadFile] = File(default=[]),
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_roles(Role.USER, Role.ADMIN)),
+    current_user=Depends(require_roles(Role.USER, Role.ADMIN, Role.SUPERUSER)),
 ):
     ticket = await TicketService.get_ticket_by_uuid(db=db, ticket_uuid=ticket_uuid, current_user=current_user)
     message_data = MessageCreateSchema(content=content, sender_id=current_user.id)
@@ -63,7 +76,7 @@ async def send_message(
 async def get_ticket_by_uuid(
     ticket_uuid: str,
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_roles(Role.ADMIN, Role.USER)),
+    current_user=Depends(require_roles(Role.ADMIN, Role.USER, Role.SUPERUSER)),
 ):
     return await TicketService.get_ticket_by_uuid(db=db, ticket_uuid=ticket_uuid, current_user=current_user)
 
@@ -72,7 +85,7 @@ async def get_ticket_by_uuid(
 async def close_ticket(
     ticket_uuid: str,
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_roles(Role.ADMIN)),
+    current_user=Depends(require_roles(Role.ADMIN, Role.SUPERUSER)),
 ):
     await TicketService.close_ticket(db=db, ticket_uuid=ticket_uuid, current_user=current_user)
     return {"detail": "Ticket closed successfully"}

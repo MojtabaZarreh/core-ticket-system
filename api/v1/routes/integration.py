@@ -8,7 +8,6 @@ from fastapi import (
     Header,
     HTTPException,
     Path,
-    Query,
     Request,
     Response,
     UploadFile,
@@ -20,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.base import get_db
+from dependencies.pagination import PageLimit, PageOffset
 from dependencies.support_service_auth import get_current_support_service
 from models.support_service import SupportService
 from models.ticket import Ticket
@@ -97,8 +97,8 @@ async def list_external_tickets(
     external_user_id: ExternalUserID,
     service: CurrentService,
     db: Database,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: PageLimit = 50,
+    offset: PageOffset = 0,
 ) -> list[Ticket]:
     return await TicketRepository.list_external_tickets(
         db=db,

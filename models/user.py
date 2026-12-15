@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime
 
 class Role:
+    SUPERUSER = "superuser"
     ADMIN = "admin"
     USER = "user"
     AGENT = "agent"

@@ -1,9 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User, Role
-from schemas.user import UserCreateSchema, UserUpdateSchema
-from sqlalchemy import select, update
+from schemas.user import InitialSuperuserSchema, UserCreateSchema, UserUpdateSchema
 from core.security import hash_password
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 
 class UserRepository:
     @staticmethod
@@ -31,11 +30,10 @@ class UserRepository:
         return result.scalar_one_or_none()
     
     @staticmethod
-    async def create_user(db: AsyncSession, data: UserCreateSchema) -> User:
-        username = data.email if data.username is None else data.username
+    async def create_user(db: AsyncSession, data: UserCreateSchema | InitialSuperuserSchema) -> User:
         hashed_password = hash_password(data.password)
         user = User(
-            username=username,
+            username=data.username,
             email=data.email,
             phone=data.phone,
             hashed_password=hashed_password,
@@ -60,23 +58,38 @@ class UserRepository:
         return user_id is not None
 
     @staticmethod
-    async def get_all_users(db: AsyncSession) -> list[User]:
-        result = await db.execute(select(User))
-        return result.scalars().all()
+    async def get_all_users(db: AsyncSession, limit: int, offset: int) -> tuple[list[User], int]:
+        users = await db.scalars(select(User).order_by(User.id).offset(offset).limit(limit))
+        total = await db.scalar(select(func.count(User.id)))
+        return list(users.all()), total or 0
     
     @staticmethod
     async def has_admin(db: AsyncSession) -> bool:
-        stmt = select(User.id).where(User.role == Role.ADMIN).limit(1)
+        stmt = select(User.id).where(User.role.in_((Role.ADMIN, Role.SUPERUSER))).limit(1)
         return (await db.scalar(stmt)) is not None
     
     @staticmethod
-    async def create_initial_superuser(db: AsyncSession, data: UserCreateSchema) -> User | None:
+    async def create_initial_superuser(db: AsyncSession, data: InitialSuperuserSchema) -> User | None:
         async with db.begin():
             await db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
             if await UserRepository.has_admin(db):
                 return None
-            data.role = Role.ADMIN
             return await UserRepository.create_user(db=db, data=data)
+
+    @staticmethod
+    async def promote_admin(db: AsyncSession, username: str) -> bool:
+        stmt = (
+            update(User)
+            .where(
+                User.username == username,
+                User.is_active.is_(True),
+                User.role.in_((Role.ADMIN, Role.SUPERUSER)),
+            )
+            .values(role=Role.SUPERUSER)
+            .returning(User.id)
+        )
+        async with db.begin():
+            return (await db.scalar(stmt)) is not None
     
     @staticmethod
     async def update_user(db: AsyncSession, user_uuid: str, data: UserUpdateSchema) -> User | None:

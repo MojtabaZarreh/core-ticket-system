@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi import HTTPException
 
 from schemas.ticket import ExternalTicketCreateSchema, TicketCreateSchema
 from services.ticket_service import TicketService
@@ -15,6 +16,7 @@ async def test_create_ticket_service():
     ticket = SimpleNamespace(id=10, uuid="abc")
 
     with (
+        patch("services.ticket_service.DepartmentRepository.get_department_by_id", return_value=object()),
         patch("services.ticket_service.TicketRepository.create_ticket", new_callable=AsyncMock) as create_ticket,
         patch("services.ticket_service.MessageRepository.create_message", new_callable=AsyncMock) as create_message,
     ):
@@ -94,3 +96,17 @@ async def test_external_ticket_rolls_back_if_its_initial_message_cannot_be_saved
 
     db.rollback.assert_awaited_once()
     db.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_native_ticket_with_missing_department_returns_not_found():
+    data = TicketCreateSchema(subject="test", priority="low", content="hello", assigned_department_id=2)
+    with (
+        patch("services.ticket_service.DepartmentRepository.get_department_by_id", return_value=None),
+        patch("services.ticket_service.TicketRepository.create_ticket") as create_ticket,
+        pytest.raises(HTTPException) as error,
+    ):
+        await TicketService.create_ticket(AsyncMock(), [], data, SimpleNamespace(id=1))
+
+    assert error.value.status_code == 404
+    create_ticket.assert_not_awaited()

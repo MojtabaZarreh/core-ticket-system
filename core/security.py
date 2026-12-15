@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+
 import jwt
 from core.config import settings
 from passlib.hash import pbkdf2_sha256
@@ -27,11 +29,16 @@ def create_access_token(data: dict) -> str:
 def create_refresh_token() -> str:
     return secrets.token_urlsafe(64)
 
+def hash_refresh_token(token: str) -> str:
+    return sha256(token.encode()).hexdigest()
+
+
 def decode_access_token(token: str) -> dict:
     payload = jwt.decode(
         token,
         settings.SECRET_KEY,
-        algorithms=[settings.ALGORITHM]
+        algorithms=[settings.ALGORITHM],
+        options={"require": ["exp"]},
     )
     
     return payload
