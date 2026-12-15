@@ -42,6 +42,10 @@ async def get_all_tickets(
     support_service_id: int | None = Query(default=None, gt=0, le=2_147_483_647),
     limit: PageLimit = 50,
     offset: PageOffset = 0,
+    status: Literal["open", "in_progress", "resolved", "closed"] | None = None,
+    priority: Literal["low", "medium", "high"] | None = None,
+    origin: Literal["native", "external"] | None = None,
+    search: str | None = Query(default=None, max_length=255, pattern=r"^[^\x00]*$"),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(Role.ADMIN, Role.USER, Role.SUPERUSER)),
 ):
@@ -51,6 +55,10 @@ async def get_all_tickets(
         support_service_id=support_service_id,
         limit=limit,
         offset=offset,
+        status=status,
+        priority=priority,
+        origin=origin,
+        search=search,
     )
     response.headers["X-Total-Count"] = str(total)
     return tickets

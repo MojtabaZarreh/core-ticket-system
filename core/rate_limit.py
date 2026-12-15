@@ -1,6 +1,6 @@
 from hashlib import sha256
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from redis.exceptions import RedisError
 
 from core.redis import redis_client
@@ -23,3 +23,8 @@ async def limit_attempts(scope: str, identifier: str, *, limit: int, seconds: in
             detail="Too many attempts",
             headers={"Retry-After": str(seconds)},
         )
+
+
+async def limit_login(request: Request, username: str) -> None:
+    client_host = request.client.host if request.client else "unknown"
+    await limit_attempts("login", f"{client_host}:{username.casefold()}", limit=10, seconds=60)

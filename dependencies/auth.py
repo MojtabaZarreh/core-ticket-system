@@ -1,5 +1,5 @@
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,10 +12,35 @@ from repositories.user_repository import UserRepository
 
 
 security = HTTPBearer()
+optional_bearer = HTTPBearer(auto_error=False)
+PANEL_ACCESS_COOKIE = "ticket_panel_access"
+
+
+def require_panel_request(request: Request) -> None:
+    if (
+        request.headers.get("X-Panel-Request") != "1"
+        or request.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
+    ):
+        raise HTTPException(status_code=403, detail="Invalid panel request")
+
+
+def get_access_credentials(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer),
+) -> HTTPAuthorizationCredentials:
+    if credentials is not None:
+        return credentials
+
+    token = request.cookies.get(PANEL_ACCESS_COOKIE)
+    if "Authorization" in request.headers or not token:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        require_panel_request(request)
+    return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    credentials: HTTPAuthorizationCredentials = Depends(get_access_credentials),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     try:

@@ -75,6 +75,8 @@ class TicketService:
     async def get_all_tickets(
         db: AsyncSession, current_user: User, support_service_id: int | None = None,
         limit: int = 50, offset: int = 0,
+        status: str | None = None, priority: str | None = None,
+        origin: str | None = None, search: str | None = None,
     ):
         tickets, total = await TicketRepository.get_all_tickets(
             db=db,
@@ -82,6 +84,10 @@ class TicketService:
             support_service_id=support_service_id,
             limit=limit,
             offset=offset,
+            status=status,
+            priority=priority,
+            origin=origin,
+            search=search,
         )
         items = [
             {

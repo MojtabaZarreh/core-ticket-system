@@ -13,7 +13,8 @@ class DepartmentService:
             {
                 "id": d.id,
                 "name": d.name,
-                "description": d.description
+                "description": d.description,
+                "is_active": d.is_active
             }
             for d in departments
         ]

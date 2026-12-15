@@ -23,12 +23,19 @@ class InvalidCredentials(Exception):
     pass
 
 
+class StaffAccessRequired(Exception):
+    pass
+
+
 class AuthService:
     @staticmethod
-    async def login(db: AsyncSession, username: str, password: str):
+    async def login(db: AsyncSession, username: str, password: str, *, staff_only: bool = False):
         user = await UserRepository.get_user_by_username(db, username)
         if not user or not user.is_active or not verify_password(password, user.hashed_password):
             raise InvalidCredentials()
+
+        if staff_only and user.role not in (Role.ADMIN, Role.SUPERUSER):
+            raise StaffAccessRequired()
 
         access_token = create_access_token({"id": user.id, "sub": user.uuid})
         refresh_token = create_refresh_token()
@@ -37,7 +44,7 @@ class AuthService:
         return {"access_token": access_token, "refresh_token": refresh_token}
 
     @staticmethod
-    async def refresh(db: AsyncSession, refresh_token: str):
+    async def refresh(db: AsyncSession, refresh_token: str, *, staff_only: bool = False):
         current_token = await TokenRepository.get_refresh_token(db=db, token=refresh_token)
         if current_token is None or current_token.is_revoked or current_token.expires_at <= datetime.utcnow():
             raise InvalidCredentials()
@@ -45,6 +52,8 @@ class AuthService:
         user = await UserRepository.get_user_by_id(db=db, data=current_token.user_id)
         if user is None or not user.is_active:
             raise InvalidCredentials()
+        if staff_only and user.role not in (Role.ADMIN, Role.SUPERUSER):
+            raise StaffAccessRequired()
 
         access_token = create_access_token({"id": user.id, "sub": user.uuid})
         result = await db.execute(
@@ -63,13 +72,17 @@ class AuthService:
 
     @staticmethod
     async def logout(db: AsyncSession, jti: str, exp: int, refresh_token: str, user_id: int):
+        await AuthService.revoke_access_token(jti=jti, exp=exp)
+        await TokenRepository.delete_refresh_token(db=db, token=refresh_token, user_id=user_id)
+
+    @staticmethod
+    async def revoke_access_token(jti: str, exp: int):
         ttl = exp - int(datetime.now(timezone.utc).timestamp())
         if ttl > 0:
             try:
                 await TokenRepository.block_access_token(jti=jti, ttl=ttl)
             except RedisError as exc:
                 raise HTTPException(status_code=503, detail="Authentication temporarily unavailable") from exc
-        await TokenRepository.delete_refresh_token(db=db, token=refresh_token, user_id=user_id)
 
     @staticmethod
     async def send_verify_code(user_email: str, background_tasks: BackgroundTasks):

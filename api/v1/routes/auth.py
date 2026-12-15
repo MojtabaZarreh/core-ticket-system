@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.rate_limit import limit_attempts
+from core.rate_limit import limit_login
 from core.security import decode_access_token
 from database.base import get_db
 from dependencies.auth import get_current_user, security
@@ -18,8 +18,7 @@ router = APIRouter(tags=["auth"])
 
 @router.post("/login")
 async def login(data: UserLoginSchema, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
-    client_host = request.client.host if request.client else "unknown"
-    await limit_attempts("login", f"{client_host}:{data.username.casefold()}", limit=10, seconds=60)
+    await limit_login(request, data.username)
     try:
         tokens = await AuthService.login(db, username=data.username, password=data.password)
     except InvalidCredentials:
