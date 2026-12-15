@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_FILES: PositiveInt = 5
     MAX_UPLOAD_FILE_BYTES: PositiveInt = 10 * 1024 * 1024
     MAX_REQUEST_BODY_BYTES: PositiveInt = 51 * 1024 * 1024
+    PANEL_SECURE_COOKIES: bool = False
     
     model_config = SettingsConfigDict(
         env_file=".env"

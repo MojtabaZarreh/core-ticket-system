@@ -16,6 +16,7 @@ class DepartmentListSchema(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    is_active: bool
 
 class DepartmentUpdateSchema(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)

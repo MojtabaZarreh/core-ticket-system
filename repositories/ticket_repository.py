@@ -50,10 +50,25 @@ class TicketRepository:
         support_service_id: int | None = None,
         limit: int = 50,
         offset: int = 0,
+        status: str | None = None,
+        priority: str | None = None,
+        origin: str | None = None,
+        search: str | None = None,
     ) -> tuple[list[Ticket], int]:
         conditions = [TicketRepository.visible_to(user)]
         if support_service_id is not None:
             conditions.append(Ticket.support_service_id == support_service_id)
+        if status:
+            conditions.append(Ticket.status == status)
+        if priority:
+            conditions.append(Ticket.priority == priority)
+        if origin == "native":
+            conditions.append(Ticket.support_service_id.is_(None))
+        elif origin == "external":
+            conditions.append(Ticket.support_service_id.is_not(None))
+        if search and search.strip():
+            term = search.strip()
+            conditions.append(or_(Ticket.subject.icontains(term, autoescape=True), Ticket.uuid == term))
         stmt = (
             select(Ticket)
             .options(
@@ -70,6 +85,15 @@ class TicketRepository:
         tickets = await db.scalars(stmt)
         total = await db.scalar(select(func.count(Ticket.id)).where(*conditions))
         return list(tickets.all()), total or 0
+
+    @staticmethod
+    async def count_tickets_by_status(db: AsyncSession, user: User) -> dict[str, int]:
+        stmt = (
+            select(Ticket.status, func.count(Ticket.id))
+            .where(TicketRepository.visible_to(user))
+            .group_by(Ticket.status)
+        )
+        return {status: count for status, count in (await db.execute(stmt)).all()}
 
     @staticmethod
     async def list_external_tickets(

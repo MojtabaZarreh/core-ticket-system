@@ -158,12 +158,13 @@ cd core-ticket-system
 # 2. Copy and fill in environment variables
 cp .env.example .env
 
-# 3. Build and start the API, PostgreSQL, and Redis
-docker compose up --build
+# 3. Build and start the staff panel, API, PostgreSQL, and Redis
+docker compose up --build -d
 ```
 
 | Service | Container | Port |
 |---|---|---|
+| Staff panel (Nginx) | `panel` | `9002` |
 | API (FastAPI/Uvicorn) | `ticket_app` | `8000` |
 | PostgreSQL 16 | `ticket_postgres` | `5432` |
 | Redis 7 | `ticket_redis` | `6379` |
@@ -173,11 +174,21 @@ The sample environment uses the Compose service hostnames and the development da
 The app container runs `alembic upgrade head` before starting Uvicorn, so migrations apply automatically on every startup. Uploaded files and logs persist via the `./uploads` and `./logs` bind mounts.
 
 Once running, visit:
+
+- Staff panel: `http://localhost:9002`
 - API base: `http://localhost:8000/api/v1`
 - Swagger UI: `http://localhost:8000/docs`
 - ReDoc: `http://localhost:8000/redoc`
 
-### Option B — Local (no Docker)
+### Staff panel
+
+Sign in with an existing administrator or superuser. On a new installation, create the first staff account using the command in [Superuser setup](#superuser-setup).
+
+- Administrators see the ticket queues they can access, can reply with attachments and close tickets, and can view the department and service directories. Staff can edit their own profiles.
+- Superusers can also manage users and department membership, create support services, and issue integration API keys.
+- The panel serves the Persian, right-to-left interface and proxies API and attachment requests on the same origin. Panel sessions use HTTP-only cookies. Set `PANEL_SECURE_COOKIES=true` when deploying the panel over HTTPS.
+
+### Option B — API development (no Docker)
 
 ```bash
 # 1. Install Python 3.10 and Pipenv, then install dependencies
@@ -213,6 +224,7 @@ Settings are loaded via `pydantic-settings` (`core/config.py`) from environment 
 | `MAX_UPLOAD_FILES` | Maximum attachments per ticket or reply (default 5) |
 | `MAX_UPLOAD_FILE_BYTES` | Maximum bytes per attachment (default 10 MiB) |
 | `MAX_REQUEST_BODY_BYTES` | Maximum bytes in an HTTP request body (default 51 MiB, including multipart overhead) |
+| `PANEL_SECURE_COOKIES` | Set to `true` for staff sessions on an HTTPS deployment |
 
 > ⚠️ Never commit a real `.env` file. Keep `.env.example` up to date with placeholder values for every variable required by `core/config.py`.
 
@@ -337,6 +349,8 @@ Base path: `/api/v1` · Full interactive docs at **`/docs`** (Swagger) or **`/re
 | `PATCH` | `/{ticket_uuid}/close` | admin, superuser | Close an accessible ticket. |
 
 The ticket, user, department, and support service lists accept `limit` (default 50, maximum 100) and `offset` (default 0). The response body is an array and the `X-Total-Count` header reports the total visible records matching the query.
+
+Ticket lists also support `search` (subject or full ticket UUID), `status`, `priority`, and `origin` (`native` or `external`). The filters and total use the caller's ticket permissions.
 
 Internal and external tickets use the same upload limits for creation and replies. Requests exceeding the configured attachment count, file size, or body size return `413`.
 
