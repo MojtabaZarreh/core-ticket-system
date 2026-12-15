@@ -20,3 +20,10 @@ class MessageCreateSchema(BaseModel):
 class MessageCreateResponseSchema(BaseModel):
     detail: str
     data: MessageListSchema
+    
+class ExternalReplyCreateSchema(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+    content: str = Field(min_length=1, max_length=3000)

@@ -121,22 +121,22 @@ class TicketRepository:
         )
 
     @staticmethod
-    async def get_external_ticket_by_uuid(
-        db: AsyncSession,
-        ticket_uuid: str,
-        support_service_id: int,
+    async def get_external_ticket_by_uuid(db: AsyncSession, ticket_uuid: str, support_service_id: int,
         external_user_id: str,
+        *,
+        lock: bool = False,
     ) -> Ticket | None:
-        stmt = (
-            select(Ticket)
-            .options(selectinload(Ticket.messages))
-            .where(
-                Ticket.uuid == ticket_uuid,
-                *TicketRepository._external_owner_conditions(
-                    support_service_id,
-                    external_user_id,
-                ),
-            )
+        stmt = select(Ticket).where(
+            Ticket.uuid == ticket_uuid,
+            *TicketRepository._external_owner_conditions(
+                support_service_id,
+                external_user_id,
+            ),
         )
+
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        else:
+            stmt = stmt.options(selectinload(Ticket.messages))
+
         return await db.scalar(stmt)
-        

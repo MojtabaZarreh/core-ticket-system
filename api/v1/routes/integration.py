@@ -6,8 +6,10 @@ from dependencies.support_service_auth import get_current_support_service
 from models.support_service import SupportService
 from models.ticket import Ticket
 from repositories.ticket_repository import TicketRepository
-from schemas.ticket import ExternalTicketCreateSchema, TicketCreateResponse, ExternalTicketDetailResponse
+from schemas.ticket import ExternalTicketCreateSchema, TicketCreateResponse, ExternalTicketDetailResponse, ExternalTicketMessageResponse
 from services.ticket_service import TicketService
+from services.message_service import MessageService
+from schemas.message import ExternalReplyCreateSchema
 
 
 router = APIRouter(tags=["integrations"])
@@ -63,3 +65,29 @@ async def read_external_ticket(
     )
     response.headers["Cache-Control"] = "private, no-store"
     return ticket
+
+@router.post("/tickets/{ticket_uuid}/messages",
+    response_model=ExternalTicketMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def reply_to_external_ticket(
+    ticket_uuid: str,
+    data: ExternalReplyCreateSchema,
+    external_user_id: ExternalUserID,
+    service: CurrentService,
+    db: Database,
+) -> ExternalTicketMessageResponse:
+    message = await MessageService.create_external_reply(
+        db=db,
+        ticket_uuid=ticket_uuid,
+        support_service_id=service.id,
+        external_user_id=external_user_id,
+        content=data.content,
+    )
+
+    return ExternalTicketMessageResponse(
+        uuid=message.uuid,
+        content=message.content,
+        sender="customer",
+        created_at=message.created_at,
+    )
