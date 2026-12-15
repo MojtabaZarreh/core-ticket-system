@@ -1,7 +1,7 @@
 import { panelSession, setSessionExpiredHandler, withQuery } from "./api.js";
 import { account, departments, services, users } from "./management.js";
 import { inbox, ticketDetail } from "./tickets.js";
-import { avatar, button, editDialog, el, failure, field, icon, roleLabel, state, submitForm } from "./ui.js";
+import { avatar, button, dialog, editDialog, el, failure, field, icon, roleLabel, state, submitForm } from "./ui.js";
 
 const app = document.querySelector("#app");
 let session;
@@ -13,6 +13,14 @@ let navigation;
 let topbarTitle;
 let menu;
 let profile;
+let profileMenu;
+let mobileDrawer;
+let compactNav = false;
+try {
+  compactNav = localStorage.getItem("ticket-panel-compact-nav") === "1";
+} catch {
+  // The sidebar still works when browser storage is unavailable.
+}
 const items = [
   ["tickets", "صندوق تیکت‌ها", "inbox"],
   ["departments", "دپارتمان‌ها", "layers"],
@@ -35,6 +43,7 @@ function brand(link = false) {
 
 function closeDialogs() {
   for (const opened of document.querySelectorAll("dialog[open]")) opened.close();
+  if (profileMenu) profileMenu.open = false;
 }
 
 function loginScreen(message = "") {
@@ -80,12 +89,16 @@ function logout() {
   }, "خروج از حساب");
 }
 
-function updateProfile() {
-  const user = session.user;
+function userIdentity(user) {
   const name = user.full_name || user.username;
-  profile.replaceChildren(avatar(name),
-    el("span", { class: "profile-caption" }, el("strong", { dir: "auto" }, name),
-      el("small", {}, roleLabel(user.role))));
+  return [avatar(name), el("span", { class: "profile-caption" }, el("strong", { dir: "auto" }, name),
+    el("small", {}, roleLabel(user.role)))];
+}
+
+function updateProfile() {
+  profile.replaceChildren(...userIdentity(session.user));
+  profileMenu.querySelector("summary").replaceChildren(
+    ...userIdentity(session.user), icon("down"));
 }
 
 function updateUser(user) {
@@ -93,29 +106,74 @@ function updateUser(user) {
   updateProfile();
 }
 
+function navLinks(id, active) {
+  return el("nav", { id, "aria-label": "ناوبری پنل" }, el("ul", {},
+    items.filter(([, , , restricted]) => !restricted || session.user.role === "superuser")
+      .map(([key, title, symbol]) => el("li", {}, el("a", {
+        href: "#" + key, "data-page": key, "aria-label": title, "aria-current": key === active ? "page" : undefined,
+      }, icon(symbol), el("span", { class: "nav-item-text" }, title))))));
+}
+
+function showMobileNav() {
+  if (mobileDrawer?.open) return;
+  const active = navigation.querySelector('[aria-current="page"]')?.dataset.page;
+  mobileDrawer = dialog("منوی پنل", "", () => {
+    const links = navLinks("mobile-navigation", active);
+    return el("div", { class: "mobile-drawer-content" }, links,
+      el("div", { class: "mobile-drawer-footer" }, el("div", { class: "profile-link" }, userIdentity(session.user)),
+        button("خروج از حساب", { tone: "ghost", iconName: "logout", action: () => { mobileDrawer.close(); logout(); } })));
+  }, { variant: "nav-drawer", dismissBackdrop: true });
+  mobileDrawer.addEventListener("close", () => menu.setAttribute("aria-expanded", "false"), { once: true });
+  menu.setAttribute("aria-expanded", "true");
+}
+
 function createWorkspace() {
-  navigation = el("nav", { id: "staff-navigation", "aria-label": "ناوبری پنل" },
-    el("ul", {}, items.filter(([, , , restricted]) => !restricted || session.user.role === "superuser")
-      .map(([key, title, symbol]) => el("li", {}, el("a", { href: "#" + key, "data-page": key },
-        icon(symbol), el("span", {}, title))))));
+  navigation = navLinks("staff-navigation");
   profile = el("a", { class: "profile-link", href: "#account", "aria-label": "حساب من" });
-  updateProfile();
+  const collapse = button("", { tone: "ghost", class: "collapse-toggle", iconName: "sidebar",
+    action: () => {
+      compactNav = !compactNav;
+      writeCompactState();
+      try {
+        localStorage.setItem("ticket-panel-compact-nav", compactNav ? "1" : "0");
+      } catch {
+        // Storage is optional for the layout.
+      }
+    },
+  });
   const aside = el("aside", { class: "sidebar", id: "panel-sidebar" },
-    brand(true), el("p", { class: "nav-label" }, "میز کار"), navigation,
+    el("div", { class: "sidebar-heading" }, brand(true), collapse),
+    el("div", { class: "sidebar-divider" }), navigation,
     el("div", { class: "sidebar-footer" }, profile,
-      button("خروج از حساب", { tone: "ghost", iconName: "logout", action: logout })));
-  menu = button("منو", { tone: "ghost", class: "menu-toggle", "aria-expanded": "false", "aria-controls": aside.id,
-    iconName: "menu", action: () => {
-      const opening = !workspace.classList.contains("menu-open");
-      workspace.classList.toggle("menu-open", opening);
-      menu.setAttribute("aria-expanded", String(opening));
-    } });
+      button("خروج از حساب", { tone: "ghost", iconName: "logout", "aria-label": "خروج از حساب",
+        class: "sidebar-logout", action: logout })));
+  menu = button("منو", { tone: "ghost", class: "menu-toggle", "aria-expanded": "false", "aria-haspopup": "dialog",
+    iconName: "menu", action: showMobileNav });
   topbarTitle = el("span", { class: "topbar-current" });
   main = el("main", { id: "workspace-content", class: "workspace-content", tabindex: "-1" });
+  profileMenu = el("details", { class: "topbar-profile" },
+    el("summary", { "aria-label": "منوی حساب" }),
+    el("div", { class: "profile-popover" },
+      el("a", { href: "#account", class: "profile-action" }, icon("account"), "حساب من"),
+      button("خروج از حساب", { tone: "ghost", iconName: "logout", class: "profile-action", action: () => {
+        profileMenu.open = false;
+        logout();
+      } })));
+  updateProfile();
   const top = el("header", { class: "topbar" },
-    el("div", { class: "topbar-trail" }, menu, el("span", { class: "muted trail-root" }, "میز کار"), el("span", { class: "trail-separator" }, "/"), topbarTitle),
-    el("a", { href: "#account", class: "topbar-account" }, icon("account"), "حساب من"));
+    el("div", { class: "topbar-trail" }, menu,
+      el("span", { class: "muted trail-root" }, "پنل مدیریت"),
+      el("span", { class: "trail-separator", "aria-hidden": "true" }, "/"), topbarTitle),
+    profileMenu);
   workspace = el("div", { class: "workspace" }, aside, el("div", { class: "workspace-main" }, top, main));
+  function writeCompactState() {
+    workspace.classList.toggle("compact-nav", compactNav);
+    const label = compactNav ? "باز کردن نوار کناری" : "جمع کردن نوار کناری";
+    collapse.setAttribute("aria-label", label);
+    collapse.setAttribute("title", label);
+    collapse.setAttribute("aria-expanded", String(!compactNav));
+  }
+  writeCompactState();
   app.replaceChildren(el("a", { href: "#workspace-content", class: "skip-link", onclick: (event) => {
     event.preventDefault();
     main.focus();
@@ -127,7 +185,6 @@ function renderRoute() {
   activeRoute?.abort();
   activeRoute = new AbortController();
   closeDialogs();
-  workspace.classList.remove("menu-open");
   menu.setAttribute("aria-expanded", "false");
   const hash = location.hash.slice(1);
   const question = hash.indexOf("?");
@@ -143,9 +200,10 @@ function renderRoute() {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  main.replaceChildren();
+  const view = el("div", { class: "page-view" });
+  main.replaceChildren(view);
   if (!allowed) {
-    main.append(state("این صفحه در دسترس نیست", "از منوی پنل یک بخش را انتخاب کنید.",
+    view.append(state("این صفحه در دسترس نیست", "از منوی پنل یک بخش را انتخاب کنید.",
       button("بازگشت به تیکت‌ها", { action: () => navigate("tickets") })));
     return;
   }
@@ -158,15 +216,15 @@ function renderRoute() {
       uuid = "";
     }
     if (!uuid || uuid.includes("/") || uuid.length > 120) {
-      main.append(state("شناسه تیکت معتبر نیست", "", button("بازگشت به تیکت‌ها", { action: () => navigate("tickets") })));
+      view.append(state("شناسه تیکت معتبر نیست", "", button("بازگشت به تیکت‌ها", { action: () => navigate("tickets") })));
       return;
     }
-    ticketDetail(main, uuid, context);
+    ticketDetail(view, uuid, context);
   } else if (page === "tickets") {
     inboxHref = hash ? "#" + hash : "#tickets";
-    inbox(main, query, context);
+    inbox(view, query, context);
   } else {
-    ({ users, departments, services, account })[page](main, context);
+    ({ users, departments, services, account })[page](view, context);
   }
   window.scrollTo(0, 0);
 }
@@ -188,4 +246,16 @@ setSessionExpiredHandler(() => {
   if (session) loginScreen("نشست شما پایان یافته است. دوباره وارد شوید.");
 });
 window.addEventListener("hashchange", renderRoute);
+document.addEventListener("pointerdown", (event) => {
+  if (profileMenu?.open && !profileMenu.contains(event.target)) profileMenu.open = false;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && profileMenu?.open) {
+    profileMenu.open = false;
+    profileMenu.querySelector("summary").focus();
+  }
+});
+window.matchMedia("(min-width: 861px)").addEventListener("change", (event) => {
+  if (event.matches && mobileDrawer?.open) mobileDrawer.close();
+});
 openWorkspace();

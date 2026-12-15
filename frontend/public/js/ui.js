@@ -46,7 +46,7 @@ export function formatDate(value) {
 
 export function pageTitle(title, description, actions) {
   return el("header", { class: "page-heading" },
-    el("div", {}, el("h1", {}, title), el("p", { class: "muted" }, description)), actions);
+    el("div", { class: "page-intro" }, el("h1", {}, title), el("p", { class: "muted" }, description)), actions);
 }
 
 export function state(title, body, actions, kind = "") {
@@ -56,18 +56,30 @@ export function state(title, body, actions, kind = "") {
 }
 
 export function loading() {
-  return el("div", { class: "loading", role: "status" }, el("span", { class: "spinner" }), "در حال دریافت اطلاعات…");
+  return el("div", { class: "loading", role: "status" },
+    el("span", { class: "sr-only" }, "در حال دریافت اطلاعات…"),
+    el("div", { class: "skeleton", "aria-hidden": "true" },
+      [1, 2, 3].map(() => el("div", { class: "skeleton-row" }, el("i"), el("i"), el("i")))));
 }
 
 export function failure(error, retry) {
   return state("دریافت اطلاعات انجام نشد", error.message, button("تلاش دوباره", { action: retry }), "error");
 }
 
+let toastTimer;
 export function notify(message, error = false) {
   const region = document.querySelector("#announcement");
-  region.replaceChildren(el("div", { class: "toast" + (error ? " toast-error" : "") }, message));
-  window.clearTimeout(notify.timeout);
-  notify.timeout = window.setTimeout(() => region.replaceChildren(), 4500);
+  const toast = el("div", { class: "toast" + (error ? " toast-error" : "") },
+    el("span", { class: "toast-icon" }, icon(error ? "notice" : "check")),
+    el("span", {}, message),
+    button("", { class: "toast-dismiss", tone: "ghost", iconName: "close", "aria-label": "بستن اعلان",
+      action: () => toast.remove() }));
+  window.clearTimeout(toastTimer);
+  region.replaceChildren(toast);
+  toastTimer = window.setTimeout(() => {
+    toast.classList.add("toast-leave");
+    window.setTimeout(() => toast.remove(), 160);
+  }, 4500);
 }
 
 export function field(label, name, attrs = {}) {
@@ -84,17 +96,32 @@ export function pager(total, limit, offset, change) {
   if (!total) return null;
   const min = number.format(Math.min(offset + 1, total));
   const max = number.format(Math.min(offset + limit, total));
+  const currentPage = number.format(Math.floor(offset / limit) + 1);
+  const pages = number.format(Math.ceil(total / limit));
   return el("nav", { class: "pager", "aria-label": "صفحه‌بندی" },
-    el("span", { class: "muted" }, min + " تا " + max + " از " + number.format(total)),
+    el("span", { class: "muted", role: "status" }, min + " تا " + max + " از " + number.format(total)),
     el("div", { class: "pager-actions" },
-      button("قبلی", { disabled: offset === 0, action: () => change(Math.max(0, offset - limit)) }),
-      button("بعدی", { disabled: offset + limit >= total, action: () => change(offset + limit) })));
+      button("قبلی", { disabled: offset === 0, iconName: "back", action: () => change(Math.max(0, offset - limit)) }),
+      el("span", { class: "page-position" }, currentPage + " از " + pages),
+      button("بعدی", { disabled: offset + limit >= total, iconName: "forward", action: () => change(offset + limit) })));
 }
 
 export function table(headers, rows, className = "") {
-  return el("div", { class: "table-scroll" }, el("table", { class: "data-table " + className },
-    el("thead", {}, el("tr", {}, headers.map((header) => el("th", { scope: "col" }, header)))),
-    el("tbody", {}, rows)));
+  for (const row of rows) {
+    row.setAttribute("role", "row");
+    Array.from(row.cells).forEach((cell, index) => {
+      cell.setAttribute("role", "cell");
+      if (headers[index]) {
+        cell.dataset.column = String(index);
+        const content = el("div", { class: "cell-content" }, Array.from(cell.childNodes));
+        cell.append(el("span", { class: "mobile-cell-label", "aria-hidden": "true" }, headers[index]), content);
+      }
+    });
+  }
+  return el("div", { class: "table-scroll" }, el("table", { class: "data-table " + className, role: "table" },
+    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, headers.map((header) =>
+      el("th", { scope: "col", role: "columnheader" }, header)))),
+    el("tbody", { role: "rowgroup" }, rows)));
 }
 
 export function roleLabel(role) {
@@ -123,20 +150,49 @@ export function submitForm(form, action) {
   };
 }
 
-export function dialog(title, description, build) {
-  const heading = el("h2", { id: "dialog-title" }, title);
-  const close = button("بستن", { tone: "ghost", action: () => modal.close() });
-  const modal = el("dialog", { class: "dialog", "aria-labelledby": heading.id },
-    el("header", { class: "dialog-header" }, heading, close),
-    description && el("p", { class: "muted" }, description));
-  modal.append(build(() => modal.close()));
+let dialogCount = 0;
+export function dialog(title, description, build, { variant = "", dismissBackdrop = false } = {}) {
+  const heading = el("h2", { id: "dialog-" + (++dialogCount) }, title);
+  const modal = el("dialog", { class: "dialog " + variant, "aria-labelledby": heading.id });
+  const panel = el("div", { class: "dialog-panel" });
+  let dismissing = false;
+  function dismiss() {
+    if (!modal.open || dismissing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      modal.close();
+      return;
+    }
+    dismissing = true;
+    modal.classList.add("is-closing");
+    window.setTimeout(() => modal.close(), 150);
+  }
+  panel.append(el("header", { class: "dialog-header" }, heading,
+    button("", { tone: "ghost", class: "dialog-close", iconName: "close", "aria-label": "بستن", action: dismiss })));
+  if (description) {
+    const hint = el("p", { class: "muted dialog-description", id: heading.id + "-description" }, description);
+    modal.setAttribute("aria-describedby", hint.id);
+    panel.append(hint);
+  }
+  panel.append(build(dismiss));
+  modal.append(panel);
+  modal.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    dismiss();
+  });
+  if (dismissBackdrop) {
+    let backdropPressed = false;
+    modal.addEventListener("pointerdown", (event) => { backdropPressed = event.target === modal; });
+    modal.addEventListener("click", (event) => {
+      if (backdropPressed && event.target === modal) dismiss();
+    });
+  }
   modal.addEventListener("close", () => modal.remove(), { once: true });
   document.body.append(modal);
   modal.showModal();
   return modal;
 }
 
-export function editDialog(title, description, fields, action, label = "ذخیره", tone = "primary") {
+export function editDialog(title, description, fields, action, label = "ذخیره", tone = "primary", options) {
   return dialog(title, description, (close) => {
     const save = button(label, { tone, type: "submit" });
     const form = el("form", { class: "dialog-form" }, fields,
@@ -147,5 +203,5 @@ export function editDialog(title, description, fields, action, label = "ذخیر
       close();
     }));
     return form;
-  });
+  }, options);
 }
