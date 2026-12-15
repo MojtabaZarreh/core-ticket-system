@@ -12,18 +12,32 @@ function ticketLink(ticket) {
 }
 
 function ticketRow(ticket) {
-  const title = el("a", { href: ticketLink(ticket), class: "ticket-link" },
-    el("strong", { dir: "auto" }, ticket.subject),
-    el("span", { class: "ticket-fragment", dir: "ltr" }, "#" + ticket.uuid.slice(0, 8).toUpperCase()));
+  const href = ticketLink(ticket);
+  const title = el("a", { href, class: "ticket-link" }, el("strong", { dir: "auto" }, ticket.subject));
+  const owner = ticket.user
+    ? el("div", { class: "table-person" }, avatar(ticket.user), el("bdi", {}, ticket.user))
+    : el("span", { class: "muted" }, "—");
   const source = ticket.support_service?.name || "داخلی";
   return el("tr", {},
-    el("td", { class: "subject-cell" }, el("div", { class: "ticket-label" }, el("span", { class: "ticket-icon" }, icon("inbox")), title)),
-    el("td", {}, el("span", { class: "source-label" + (ticket.support_service ? " source-external" : ""), dir: "auto" }, source)),
-    el("td", { class: "column-department", dir: "auto" }, ticket.assigned_department || "بدون دپارتمان"),
-    el("td", {}, badge(ticket.status, statuses, "status")),
+    el("td", { class: "id-cell" }, el("span", { class: "ticket-fragment", dir: "ltr" }, "#" + ticket.uuid.slice(0, 8).toUpperCase())),
+    el("td", { class: "subject-cell" }, title),
+    el("td", { class: "owner-cell" }, owner),
+    el("td", { class: "source-cell" }, el("span", { class: "source-label" + (ticket.support_service ? " source-external" : ""), dir: "auto" }, source)),
     el("td", { class: "column-priority" }, badge(ticket.priority, priorities, "priority")),
-    el("td", { class: "column-date" }, el("time", { datetime: ticket.created_at }, formatDate(ticket.created_at))),
-    el("td", { class: "action-cell" }, el("a", { href: ticketLink(ticket), class: "row-arrow", "aria-label": "باز کردن " + ticket.subject }, "‹")));
+    el("td", { class: "status-cell" }, badge(ticket.status, statuses, "status")),
+    el("td", { class: "agent-cell" }, el("bdi", {}, ticket.assigned_agent || "تخصیص نیافته"),
+      el("small", { class: "agent-department muted", dir: "auto" }, ticket.assigned_department || "بدون دپارتمان")),
+    el("td", { class: "column-date" }, el("time", { datetime: ticket.created_at }, formatDate(ticket.created_at))));
+}
+
+const origins = { native: "داخلی", external: "سرویس خارجی" };
+
+function ticketFilters(filters) {
+  return [
+    dropdown("وضعیت", "status", [["", "همه وضعیت‌ها"], ...Object.entries(statuses)], filters.status),
+    dropdown("اولویت", "priority", [["", "همه اولویت‌ها"], ...Object.entries(priorities)], filters.priority),
+    dropdown("منبع", "origin", [["", "همه منابع"], ...Object.entries(origins)], filters.origin),
+  ];
 }
 
 export function inbox(container, query, context) {
@@ -39,18 +53,34 @@ export function inbox(container, query, context) {
   const summary = el("div", { class: "stats-grid", "aria-label": "وضعیت تیکت‌ها" });
   const result = el("div", { class: "table-body" }, loading());
   const count = el("p", { class: "muted result-count" });
+  const search = field("جست‌وجو", "search", { type: "search", placeholder: "عنوان یا شناسه کامل تیکت", value: filters.search, maxlength: 255, enterkeyhint: "search" });
+  search.classList.add("filter-search");
+  search.prepend(icon("search"));
+  const filterCount = [filters.status, filters.priority, filters.origin].filter(Boolean).length;
+  const mobileFilter = button("فیلترها" + (filterCount ? " (" + number.format(filterCount) + ")" : ""), {
+    iconName: "filter", class: "mobile-filter", action: () => {
+      editDialog("فیلتر تیکت‌ها", "", ticketFilters(filters), (data) => {
+        navigate("tickets", { search: search.querySelector("input").value.trim(), ...Object.fromEntries(data) });
+      }, "اعمال فیلتر", "primary", { variant: "dialog-sheet", dismissBackdrop: true });
+    },
+  });
   const form = el("form", { class: "filters" },
-    el("div", { class: "filter-search" },
-      field("جست‌وجو", "search", { type: "search", placeholder: "عنوان یا شناسه تیکت", value: filters.search, maxlength: 255 })),
-    dropdown("وضعیت", "status", [["", "همه وضعیت‌ها"], ...Object.entries(statuses)], filters.status),
-    dropdown("اولویت", "priority", [["", "همه اولویت‌ها"], ...Object.entries(priorities)], filters.priority),
-    dropdown("منبع", "origin", [["", "همه منابع"], ["native", "داخلی"], ["external", "سرویس خارجی"]], filters.origin),
-    button("اعمال فیلتر", { type: "submit", tone: "primary" }),
-    filterActive && button("پاک‌کردن", { tone: "ghost", action: () => navigate("tickets") }));
+    search, el("div", { class: "desktop-filters" }, ticketFilters(filters)), mobileFilter,
+    button("اعمال فیلتر", { type: "submit", tone: "primary", iconName: "search", class: "filter-submit", "aria-label": "اعمال فیلتر" }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    navigate("tickets", Object.fromEntries(new FormData(form)));
+    const data = Object.fromEntries(new FormData(form));
+    navigate("tickets", { ...data, search: data.search.trim() });
   });
+  const chips = filterActive && el("div", { class: "filter-chips", "aria-label": "فیلترهای فعال" },
+    Object.entries(filters).filter(([, value]) => value).map(([key, value]) => {
+      const label = ({ status: statuses, priority: priorities, origin: origins })[key]?.[value] || value;
+      return button(label, {
+        tone: "ghost", class: "filter-chip", iconName: "close", "aria-label": "حذف فیلتر " + label,
+        action: () => navigate("tickets", { ...filters, [key]: "" }),
+      });
+    }),
+    button("پاک‌کردن همه", { tone: "ghost", class: "clear-filters", action: () => navigate("tickets") }));
   const scopeText = user.role === "superuser"
     ? "تیکت‌های داخلی و سرویس‌های متصل در یک صف مرکزی."
     : "تیکت‌های دپارتمان‌های شما و صف بدون دپارتمان.";
@@ -60,7 +90,7 @@ export function inbox(container, query, context) {
     summary,
     el("section", { class: "surface inbox-surface", "aria-label": "فهرست تیکت‌ها" },
       el("header", { class: "section-heading" }, el("h2", {}, "فهرست تیکت‌ها"), count),
-      form, result),
+      form, chips, result),
   );
 
   function renderSummary(data) {
@@ -74,8 +104,8 @@ export function inbox(container, query, context) {
       el("button", {
         type: "button", class: "stat-card stat-" + color, "aria-pressed": value === filters.status ? "true" : "false",
         onclick: () => navigate("tickets", { ...filters, status: value }),
-      }, el("span", { class: "stat-icon" }, icon(name)),
-      el("span", { class: "stat-text" }, el("span", {}, label), el("strong", {}, data ? number.format(stat) : "—")))));
+      }, el("span", { class: "stat-label" }, el("span", { class: "stat-icon" }, icon(name)), label),
+      el("span", { class: "stat-footer" }, el("strong", {}, data ? number.format(stat) : "—"), icon("forward")))));
   }
 
   let summaryRequest = 0;
@@ -102,7 +132,7 @@ export function inbox(container, query, context) {
       }
       count.textContent = number.format(data.total) + " تیکت";
       result.replaceChildren(data.value.length ? table(
-        ["تیکت", "منبع", "دپارتمان", "وضعیت", "اولویت", "زمان ثبت", ""],
+        ["شناسه", "موضوع", "درخواست‌دهنده", "منبع", "اولویت", "وضعیت", "کارشناس / دپارتمان", "زمان ثبت"],
         data.value.map(ticketRow), "ticket-table",
       ) : state("تیکتی پیدا نشد", filterActive ? "فیلترها را تغییر دهید تا نتایج بیشتری ببینید." : "در این صف هنوز تیکتی ثبت نشده است.",
         filterActive && button("پاک‌کردن فیلترها", { action: () => navigate("tickets") })),
