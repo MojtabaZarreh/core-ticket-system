@@ -4,7 +4,12 @@ from models.ticket import Status, Ticket
 from models.user import User
 from repositories.message_repository import MessageRepository
 from repositories.ticket_repository import TicketRepository
-from schemas.ticket import ExternalTicketCreateSchema, TicketCreateSchema, ExternalTicketDetailResponse, ExternalTicketMessageResponse
+from schemas.ticket import (
+    ExternalTicketCreateSchema,
+    ExternalTicketDetailResponse,
+    ExternalTicketMessageResponse,
+    TicketCreateSchema,
+)
 from storage.file_storage import FileStorage
 
 
@@ -23,6 +28,7 @@ class TicketService:
         data: ExternalTicketCreateSchema,
         support_service_id: int,
         external_user_id: str,
+        files: list[UploadFile] | None = None,
     ) -> Ticket:
         ticket_data = data.model_dump()
         ticket_data.update(
@@ -30,16 +36,14 @@ class TicketService:
             support_service_id=support_service_id,
             external_user_id=external_user_id,
         )
-        return await TicketService._create_ticket(db=db, files=[], ticket_data=ticket_data)
+        return await TicketService._create_ticket(db=db, files=files or [], ticket_data=ticket_data)
 
     @staticmethod
     async def _create_ticket(db: AsyncSession, files: list[UploadFile], ticket_data: dict) -> Ticket:
         attachments = []
         try:
             ticket = await TicketRepository.create_ticket(db=db, data=ticket_data)
-            for file in files:
-                path = await FileStorage.save(file=file)
-                attachments.append({"filename": file.filename, "path": path.as_posix()})
+            attachments = await FileStorage.save_attachments(files)
 
             await MessageRepository.create_message(
                 db=db,
@@ -110,12 +114,7 @@ class TicketService:
             created_at=ticket.created_at,
             updated_at=ticket.updated_at,
             messages=[
-                ExternalTicketMessageResponse(
-                    uuid=message.uuid,
-                    content=message.content,
-                    sender="customer" if message.sender_id is None else "support",
-                    created_at=message.created_at,
-                )
+                ExternalTicketMessageResponse.from_message(message, ticket_uuid=ticket.uuid)
                 for message in messages
             ],
         )

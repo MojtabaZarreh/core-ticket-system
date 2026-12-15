@@ -32,6 +32,18 @@ class FileStorage:
         return path
 
     @staticmethod
+    async def save_attachments(files: list[UploadFile]) -> list[dict[str, str]]:
+        attachments = []
+        try:
+            for file in files:
+                path = await FileStorage.save(file)
+                attachments.append({"filename": file.filename or path.name, "path": path.as_posix()})
+        except Exception:
+            FileStorage.remove_attachments(attachments)
+            raise
+        return attachments
+
+    @staticmethod
     def resolve(path: str) -> Path | None:
         resolved = (UPLOAD_DIR / path).resolve()
         if resolved.is_relative_to(UPLOAD_DIR.resolve()) and resolved.is_file():

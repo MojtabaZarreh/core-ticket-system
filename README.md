@@ -321,12 +321,17 @@ Attachment paths remain under `/uploads/`. Send the bearer token in the `Authori
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/integrations/tickets` | Create a ticket and its first message. The JSON body contains `subject`, `content`, and optional `priority`. |
+| `POST` | `/integrations/tickets` | Create a ticket from a multipart form with `subject`, `content`, optional `priority`, and optional `files`. |
 | `GET` | `/integrations/tickets` | List the caller's tickets for the active service and external user. Supports `limit` and `offset`. |
+| `GET` | `/integrations/tickets/{ticket_uuid}` | Read an owned ticket and its chronological messages. |
+| `POST` | `/integrations/tickets/{ticket_uuid}/messages` | Reply using a multipart form with `content` and optional `files`. Closed tickets return `409`. |
+| `GET` | `/integrations/tickets/{ticket_uuid}/messages/{message_uuid}/attachments/{attachment_index}` | Download a file from an owned ticket. Use the `path` returned in the message's `attachment_files`. |
 
-Both endpoints require `X-Support-Service-Key` and `X-External-User-Id`. The product backend reads the user ID from its authenticated session and sends both headers over HTTPS. Store the service key on that backend. Each service has a separate namespace for its user IDs.
+Send each attachment under the same form field name, `files`. Text-only requests can also send JSON or omit `files`. The write endpoints use the same form encoding as internal tickets. External tickets enter the admin queue without a department.
 
-External tickets enter the admin queue without a department. The existing admin list can filter those tickets by `support_service_id`. In ticket details, external messages have `sender` set to `null` and their owner is identified by the ticket's `external_user_id`.
+Integration endpoints require `X-Support-Service-Key` and `X-External-User-Id`. The product backend reads the user ID from its authenticated session and sends both headers over HTTPS. Store the service key on that backend. Ticket reads, replies, and downloads apply the same service and user ownership checks.
+
+External message responses label the sender as `customer` or `support`. The admin detail view uses its existing sender shape and can download external attachments through `/uploads/` with the admin's bearer token.
 
 ---
 
