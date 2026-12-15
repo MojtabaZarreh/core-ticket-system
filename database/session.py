@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import(
 from core.config import settings
 
 engine = create_async_engine(
-    settings.DATABASE_URL, 
-    echo=True
+    settings.DATABASE_URL,
+    hide_parameters=True,
 )
 
 AsyncSessionLocal = async_sessionmaker(

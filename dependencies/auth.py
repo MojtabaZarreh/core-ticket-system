@@ -1,6 +1,7 @@
 import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.security import decode_access_token
@@ -29,7 +30,12 @@ async def get_current_user(
     if not jti or not user_uuid:
         raise HTTPException(status_code=401, detail="Token payload invalid")
 
-    if await TokenRepository.is_token_blacklisted(jti=jti):
+    try:
+        is_blacklisted = await TokenRepository.is_token_blacklisted(jti=jti)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Authentication temporarily unavailable") from exc
+
+    if is_blacklisted:
         raise HTTPException(status_code=401, detail="Token is blacklisted")
 
     user = await UserRepository.get_user_by_uuid(db=db, data=user_uuid)

@@ -1,4 +1,4 @@
-from sqlalchemy import cast, or_, select, update
+from sqlalchemy import cast, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -13,6 +13,8 @@ from models.user import Role, User
 class TicketRepository:
     @staticmethod
     def visible_to(user: User) -> ColumnElement[bool]:
+        if user.role == Role.SUPERUSER:
+            return true()
         if user.role != Role.ADMIN:
             return Ticket.user_id == user.id
 
@@ -42,7 +44,16 @@ class TicketRepository:
         return ticket
 
     @staticmethod
-    async def get_all_tickets(db: AsyncSession, user: User, support_service_id: int | None = None) -> list[Ticket]:
+    async def get_all_tickets(
+        db: AsyncSession,
+        user: User,
+        support_service_id: int | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[Ticket], int]:
+        conditions = [TicketRepository.visible_to(user)]
+        if support_service_id is not None:
+            conditions.append(Ticket.support_service_id == support_service_id)
         stmt = (
             select(Ticket)
             .options(
@@ -51,11 +62,14 @@ class TicketRepository:
                 selectinload(Ticket.assigned_department),
                 selectinload(Ticket.support_service),
             )
-            .where(TicketRepository.visible_to(user))
+            .where(*conditions)
+            .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+            .offset(offset)
+            .limit(limit)
         )
-        if support_service_id is not None:
-            stmt = stmt.where(Ticket.support_service_id == support_service_id)
-        return list((await db.scalars(stmt)).all())
+        tickets = await db.scalars(stmt)
+        total = await db.scalar(select(func.count(Ticket.id)).where(*conditions))
+        return list(tickets.all()), total or 0
 
     @staticmethod
     async def list_external_tickets(

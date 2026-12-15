@@ -6,9 +6,11 @@ from fastapi import BackgroundTasks, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 import core.security as security
 from jwt import InvalidTokenError
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
+from core.rate_limit import limit_attempts
 from dependencies.auth import get_current_user
 from models.user import Role
+from repositories.token_repository import TokenRepository
 from schemas.auth import UserRegisterSchema
 from schemas.user import UserUpdateSchema
 from services.auth_service import AuthService, InvalidCredentials
@@ -78,12 +80,17 @@ async def test_login_success():
         "services.auth_service.create_access_token",
         return_value="fake-token",
     ), patch(
+        "services.auth_service.create_refresh_token",
+        return_value="raw-refresh-token",
+    ), patch(
         "services.auth_service.TokenRepository.generate_refresh_token",
         new_callable=AsyncMock,
-        return_value=SimpleNamespace(token="refresh-token"),
-    ):
+        return_value=SimpleNamespace(token="stored-digest"),
+    ) as store_refresh_token:
         result = await AuthService.login(db, "user-uuid-1234", "1234")
-        assert result["access_token"] == "fake-token"
+
+    assert result == {"access_token": "fake-token", "refresh_token": "raw-refresh-token"}
+    store_refresh_token.assert_awaited_once_with(db=db, token="raw-refresh-token", user_id=1)
 
 
 @pytest.mark.asyncio
@@ -136,3 +143,31 @@ async def test_inactive_account_cannot_rotate_an_existing_refresh_token():
 
 def test_email_verification_is_managed_separately_from_profile_updates():
     assert "is_email_verified" not in UserUpdateSchema.model_fields
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_repository_stores_a_digest():
+    db = SimpleNamespace(add=lambda _token: None, flush=AsyncMock())
+
+    stored_token = await TokenRepository.generate_refresh_token(db, token="raw-refresh-token", user_id=1)
+
+    assert stored_token.token == security.hash_refresh_token("raw-refresh-token")
+    assert stored_token.token != "raw-refresh-token"
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_rejects_excess_attempts_without_storing_the_identifier():
+    pipeline = MagicMock()
+    pipeline.execute = AsyncMock(return_value=(6, False))
+    with (
+        patch("core.rate_limit.redis_client.pipeline") as redis_pipeline,
+        pytest.raises(HTTPException) as error,
+    ):
+        redis_pipeline.return_value.__aenter__.return_value = pipeline
+        await limit_attempts("verify_email", "customer@example.test", limit=5, seconds=200)
+
+    assert error.value.status_code == 429
+    assert error.value.headers == {"Retry-After": "200"}
+    key = pipeline.incr.call_args.args[0]
+    assert "customer@example.test" not in key
+    pipeline.expire.assert_called_once_with(key, 200, nx=True)

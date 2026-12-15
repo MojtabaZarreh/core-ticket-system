@@ -1,7 +1,9 @@
 from fastapi import HTTPException, UploadFile
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.ticket import Status, Ticket
 from models.user import User
+from repositories.department_repository import DepartmentRepository
 from repositories.message_repository import MessageRepository
 from repositories.ticket_repository import TicketRepository
 from schemas.ticket import (
@@ -18,6 +20,10 @@ class TicketService:
     async def create_ticket(
         db: AsyncSession, files: list[UploadFile], data: TicketCreateSchema, current_user: User
     ) -> Ticket:
+        department = await DepartmentRepository.get_department_by_id(db=db, department_id=data.assigned_department_id)
+        if department is None:
+            raise HTTPException(status_code=404, detail="Department not found")
+
         ticket_data = data.model_dump()
         ticket_data["user_id"] = current_user.id
         return await TicketService._create_ticket(db=db, files=files, ticket_data=ticket_data)
@@ -56,15 +62,28 @@ class TicketService:
             )
             await db.commit()
             return ticket
+        except IntegrityError as exc:
+            await db.rollback()
+            FileStorage.remove_attachments(attachments)
+            raise HTTPException(status_code=409, detail="Could not create ticket") from exc
         except Exception:
             await db.rollback()
             FileStorage.remove_attachments(attachments)
             raise
 
     @staticmethod
-    async def get_all_tickets(db: AsyncSession, current_user: User, support_service_id: int | None = None):
-        tickets = await TicketRepository.get_all_tickets(db=db, user=current_user, support_service_id=support_service_id)
-        return [
+    async def get_all_tickets(
+        db: AsyncSession, current_user: User, support_service_id: int | None = None,
+        limit: int = 50, offset: int = 0,
+    ):
+        tickets, total = await TicketRepository.get_all_tickets(
+            db=db,
+            user=current_user,
+            support_service_id=support_service_id,
+            limit=limit,
+            offset=offset,
+        )
+        items = [
             {
                 "uuid": ticket.uuid,
                 "subject": ticket.subject,
@@ -78,6 +97,7 @@ class TicketService:
             }
             for ticket in tickets
         ]
+        return items, total
 
     @staticmethod
     async def get_ticket_by_uuid(db: AsyncSession, ticket_uuid: str, current_user: User) -> Ticket:

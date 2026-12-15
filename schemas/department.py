@@ -1,10 +1,10 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 class DepartmentCreateSchema(BaseModel):
-    name: str
-    description: str
-    is_active: Optional[bool] = True
+    name: str = Field(min_length=1, max_length=255)
+    description: str = Field(max_length=500)
+    is_active: bool = True
 
 class DepartmentDetailSchema(BaseModel):
     id: int
@@ -18,8 +18,8 @@ class DepartmentListSchema(BaseModel):
     description: Optional[str] = None
 
 class DepartmentUpdateSchema(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=500)
     is_active: Optional[bool] = None
     
 class DepartmentResponseSchema(BaseModel):

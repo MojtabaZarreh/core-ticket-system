@@ -3,7 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile
+
+from core.config import settings
 
 from models.ticket import Status
 from services.message_service import MessageService
@@ -44,4 +46,34 @@ async def test_partial_upload_failure_removes_previous_files(tmp_path, monkeypat
         with pytest.raises(OSError, match="Upload read failed"):
             await FileStorage.save_attachments([first, second])
 
+    assert not list(tmp_path.rglob("*.txt"))
+
+
+@pytest.mark.asyncio
+async def test_attachment_count_limit_rejects_all_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "MAX_UPLOAD_FILES", 1)
+    files = [
+        UploadFile(BytesIO(b"first"), filename="first.txt"),
+        UploadFile(BytesIO(b"second"), filename="second.txt"),
+    ]
+    with pytest.raises(HTTPException) as error:
+        await FileStorage.save_attachments(files)
+
+    assert error.value.status_code == 413
+    assert not list(tmp_path.rglob("*.txt"))
+
+
+@pytest.mark.asyncio
+async def test_oversized_attachment_removes_preceding_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "MAX_UPLOAD_FILE_BYTES", 5)
+    files = [
+        UploadFile(BytesIO(b"12345"), filename="first.txt"),
+        UploadFile(BytesIO(b"123456"), filename="second.txt"),
+    ]
+    with pytest.raises(HTTPException) as error:
+        await FileStorage.save_attachments(files)
+
+    assert error.value.status_code == 413
     assert not list(tmp_path.rglob("*.txt"))

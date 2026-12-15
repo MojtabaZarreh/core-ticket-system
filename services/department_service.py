@@ -7,9 +7,9 @@ from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
 class DepartmentService:
     @staticmethod 
-    async def get_all_departments(db: AsyncSession):
-        departments = await DepartmentRepository.get_all_departments(db=db)
-        return [
+    async def get_all_departments(db: AsyncSession, limit: int, offset: int):
+        departments, total = await DepartmentRepository.get_all_departments(db=db, limit=limit, offset=offset)
+        items = [
             {
                 "id": d.id,
                 "name": d.name,
@@ -17,6 +17,7 @@ class DepartmentService:
             }
             for d in departments
         ]
+        return items, total
     
     @staticmethod
     async def create_department(db: AsyncSession, data: DepartmentCreateSchema):
@@ -25,11 +26,20 @@ class DepartmentService:
         
     @staticmethod
     async def update_department(db: AsyncSession, department_id: int, data: DepartmentUpdateSchema):
-        return await DepartmentRepository.update_department(db=db, department_id=department_id, data=data)
+        department = await DepartmentRepository.update_department(db=db, department_id=department_id, data=data)
+        if department is None:
+            raise HTTPException(status_code=404, detail="Department not found")
+        return department
     
     @staticmethod
     async def delete_department(db: AsyncSession, department_id: int):
-        return await DepartmentRepository.delete_department(db=db, department_id=department_id)
+        try:
+            deleted = await DepartmentRepository.delete_department(db=db, department_id=department_id)
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(status_code=409, detail="Department still has tickets or members") from exc
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Department not found")
 
     @staticmethod
     async def assign_user_to_department(db: AsyncSession, department_id: int, user_id: int) -> None:

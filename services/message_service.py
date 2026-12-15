@@ -70,7 +70,7 @@ class MessageService:
             )
             if (
                 sender is not None
-                and sender.role == Role.ADMIN
+                and sender.role in (Role.ADMIN, Role.SUPERUSER)
                 and ticket.assigned_agent_id is None
                 and ticket.status == Status.OPEN
             ):

@@ -17,7 +17,7 @@ router = APIRouter(tags=["attachments"])
 async def download_attachment(
     path: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_roles(Role.ADMIN, Role.USER)),
+    current_user: User = Depends(require_roles(Role.ADMIN, Role.USER, Role.SUPERUSER)),
 ):
     if await TicketRepository.can_read_attachment(db=db, path=f"uploads/{path}", user=current_user):
         file = FileStorage.resolve(path)

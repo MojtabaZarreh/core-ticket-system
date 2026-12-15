@@ -1,15 +1,16 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.department import Department, UserDepartment
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from schemas.department import DepartmentUpdateSchema, DepartmentCreateSchema
 
 class DepartmentRepository:
     @staticmethod
-    async def get_all_departments(db: AsyncSession) -> list[Department]:
-        stmt = select(Department)
-        result = await db.execute(stmt)
-        return result.scalars().all()
+    async def get_all_departments(db: AsyncSession, limit: int, offset: int) -> tuple[list[Department], int]:
+        stmt = select(Department).order_by(Department.id).offset(offset).limit(limit)
+        departments = await db.scalars(stmt)
+        total = await db.scalar(select(func.count(Department.id)))
+        return list(departments.all()), total or 0
     
     @staticmethod
     async def get_department_by_id(db: AsyncSession, department_id: int) -> Department | None:
@@ -47,12 +48,13 @@ class DepartmentRepository:
         return department
     
     @staticmethod 
-    async def delete_department(db: AsyncSession, department_id: int):
+    async def delete_department(db: AsyncSession, department_id: int) -> bool:
         department = await DepartmentRepository.get_department_by_id(db=db, department_id=department_id)
-        
-        if department:
-            await db.delete(department)
-            await db.commit()
+        if department is None:
+            return False
+        await db.delete(department)
+        await db.commit()
+        return True
 
     @staticmethod
     async def assign_user_to_department(db: AsyncSession, user_id: int, department_id: int) -> None:

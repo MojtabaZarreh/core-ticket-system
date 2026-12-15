@@ -33,6 +33,7 @@ async def run_migrations_online():
     connectable = create_async_engine(
         settings.DATABASE_URL,
         poolclass=NullPool,
+        hide_parameters=True,
     )
 
     async with connectable.connect() as connection:

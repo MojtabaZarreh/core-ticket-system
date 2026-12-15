@@ -35,7 +35,7 @@
 ## Features
 
 - 🔐 **JWT authentication** with short-lived access tokens and rotating, persisted refresh tokens
-- 🚪 **Role-based access control** (`admin`, `user`, `agent`) enforced via FastAPI dependencies
+- 🚪 **Role-based access control** (`superuser`, `admin`, `user`, `agent`) enforced via FastAPI dependencies
 - ✉️ **Email verification** on registration (Resend API + Redis-backed one-time codes)
 - 🎫 **Ticket workflow** - creation, threaded replies, auto-assignment to the first responding admin, and closing
 - 📎 **File attachments** on tickets and messages, stored on disk under date-partitioned paths and served through an authenticated download endpoint
@@ -191,7 +191,7 @@ cp .env.example .env
 pipenv run alembic upgrade head
 
 # 4. Start the API with hot reload
-pipenv run uvicorn main:app --reload
+pipenv run uvicorn main:app --reload --no-access-log
 ```
 
 ---
@@ -210,6 +210,9 @@ Settings are loaded via `pydantic-settings` (`core/config.py`) from environment 
 | `REDIS_HOST` | Redis hostname |
 | `REDIS_PORT` | Redis port |
 | `RESEND_API_KEY` | API key for the Resend transactional email service |
+| `MAX_UPLOAD_FILES` | Maximum attachments per ticket or reply (default 5) |
+| `MAX_UPLOAD_FILE_BYTES` | Maximum bytes per attachment (default 10 MiB) |
+| `MAX_REQUEST_BODY_BYTES` | Maximum bytes in an HTTP request body (default 51 MiB, including multipart overhead) |
 
 > ⚠️ Never commit a real `.env` file. Keep `.env.example` up to date with placeholder values for every variable required by `core/config.py`.
 
@@ -224,7 +227,7 @@ Settings are loaded via `pydantic-settings` (`core/config.py`) from environment 
 | **UserDepartment** | Join table assigning an admin user to a department. |
 | **Ticket** | A support request opened by a user, with a priority, status, and optional assigned agent/department. |
 | **Message** | A single message in a ticket's thread; may include file attachments. |
-| **RefreshToken** | A persisted, rotatable opaque token used to mint new access tokens. |
+| **RefreshToken** | A refresh-token digest used to validate and rotate sessions. |
 | **BlackListedToken** | A revoked access-token identifier (`jti`), held in Redis until natural expiry. |
 
 ```
@@ -245,15 +248,19 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 ### Token Model
 
 - **Access token** — a short-lived JWT signed with `SECRET_KEY`/`ALGORITHM`, carrying `id`, `sub` (user UUID), `exp`, and a unique `jti`.
-- **Refresh token** — a long-lived, random opaque string persisted in PostgreSQL and **rotated on every use** (old tokens are marked revoked, preventing reuse if stolen).
+- **Refresh token** — a long-lived random string returned to the client and **rotated on every use**. PostgreSQL stores its SHA-256 digest. The upgrade converts existing refresh tokens in place, preserving active sessions. Downgrading this migration revokes the existing refresh tokens.
 
 ### Flow
 
 1. **Register** (`POST /auth/register`) — creates the user and emails a 6-digit verification code (cached in Redis, 200s TTL) via a background task.
-2. **Verify email** (`POST /users/verify-email`) — validates the code and marks the account as verified.
+2. **Verify email** (`POST /users/verify-email`) — accepts the JSON body `{"user_email":"user@example.com","code":123456}`.
 3. **Login** (`POST /auth/login`) — validates credentials and issues an access/refresh token pair.
-4. **Refresh** (`POST /auth/refresh`) — atomically revokes the old refresh token and issues a new pair.
-5. **Logout** (`POST /auth/logout`) — blacklists the access token's `jti` in Redis and deletes the refresh token.
+4. **Refresh** (`POST /auth/refresh`) — accepts the JSON body `{"refresh_token":"..."}` and atomically exchanges it for a new token pair.
+5. **Logout** (`POST /auth/logout`) — authenticates with the bearer header, blacklists that access token, and deletes the matching refresh token for the caller. Send the refresh token in the JSON body.
+
+Login allows 10 attempts per username and client IP per minute. Email verification allows 5 attempts per email address in 200 seconds. Excess attempts return `429`.
+
+Application request logs contain a request ID, route template, status, and duration. Docker disables Uvicorn access logging and the database engine hides SQL parameters.
 
 ### Request Authentication
 
@@ -264,10 +271,24 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 `require_roles(*roles)` is a dependency factory that enforces the caller's role is in an allow-list:
 
 ```python
-current_user = Depends(require_roles(Role.ADMIN, Role.USER))
+current_user = Depends(require_roles(Role.ADMIN, Role.SUPERUSER))
 ```
 
-Users can access their own tickets. Admins can access tickets in departments they belong to and tickets without a department. The same scope applies to lists, details, replies, closing, and downloads.
+Users can access their own tickets. Admins can access their departments' tickets and the unassigned queue. Superusers can access all internal and external tickets and manage users, departments, memberships, and service API keys. The ticket scope applies to lists, details, replies, closing, and downloads.
+
+### Superuser setup
+
+After starting the app and applying its migrations, run the interactive command for a new installation.
+
+```bash
+docker compose run --rm app python -m create_superuser
+```
+
+If an administrator already exists, promote the chosen active account explicitly. Replace `YOUR_ADMIN_USERNAME` with that account's username.
+
+```bash
+docker compose run --rm app python -m create_superuser --promote-admin YOUR_ADMIN_USERNAME
+```
 
 ---
 
@@ -281,39 +302,43 @@ Base path: `/api/v1` · Full interactive docs at **`/docs`** (Swagger) or **`/re
 |---|---|---|---|
 | `POST` | `/login` | — | Authenticate and receive an access + refresh token pair. |
 | `POST` | `/refresh` | — | Exchange a valid refresh token for a new token pair. |
-| `POST` | `/logout` | user, admin | Revoke the current access and refresh tokens. |
+| `POST` | `/logout` | authenticated account | Revoke the current access and refresh tokens. |
 | `POST` | `/register` | — | Create a new account and trigger email verification. |
 
 ### Users — `/users`
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/` | admin | List all users. |
-| `GET` | `/{user_uuid}` | self | Get a user's own profile. |
-| `POST` | `/` | admin | Create a user account. |
-| `PATCH` | `/{user_uuid}` | self, admin | Update a user's profile. |
-| `POST` | `/deactivate/{user_uuid}` | admin | Deactivate a user account. |
+| `GET` | `/` | superuser | List users. |
+| `GET` | `/{user_uuid}` | self, superuser | Get a user's profile. |
+| `POST` | `/` | superuser | Create a user account. |
+| `PATCH` | `/{user_uuid}` | self, superuser | Update a user's profile. |
+| `POST` | `/deactivate/{user_uuid}` | superuser | Deactivate another user's account. |
 | `POST` | `/verify-email` | — | Confirm an email address with a verification code. |
 
 ### Departments — `/departments`
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/` | — | List all departments. |
-| `POST` | `/` | admin | Create a department. |
-| `PATCH` | `/{department_id}` | admin | Update a department. |
-| `DELETE` | `/{department_id}` | admin | Delete a department. |
-| `POST` | `/{department_id}?user_id={user_id}` | admin | Assign an existing user to a department. Repeat requests keep one membership. |
+| `GET` | `/` | — | List departments. |
+| `POST` | `/` | superuser | Create a department. |
+| `PATCH` | `/{department_id}` | superuser | Update a department. |
+| `DELETE` | `/{department_id}` | superuser | Delete a department. |
+| `POST` | `/{department_id}?user_id={user_id}` | superuser | Assign an existing user to a department. Repeat requests keep one membership. |
 
 ### Tickets — `/tickets`
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `POST` | `/` | user | Create a ticket with an initial message and optional attachments. |
-| `GET` | `/` | user, admin | List tickets the caller can access. |
-| `POST` | `/{ticket_uuid}` | owner, admin | Reply to an accessible ticket, with optional attachments. |
-| `GET` | `/{ticket_uuid}` | owner, admin | Get full ticket detail with its message thread. |
-| `PATCH` | `/{ticket_uuid}/close` | admin | Close an accessible ticket. |
+| `GET` | `/` | user, admin, superuser | List tickets the caller can access. |
+| `POST` | `/{ticket_uuid}` | owner, admin, superuser | Reply to an accessible ticket, with optional attachments. |
+| `GET` | `/{ticket_uuid}` | owner, admin, superuser | Get full ticket detail with its message thread. |
+| `PATCH` | `/{ticket_uuid}/close` | admin, superuser | Close an accessible ticket. |
+
+The ticket, user, department, and support service lists accept `limit` (default 50, maximum 100) and `offset` (default 0). The response body is an array and the `X-Total-Count` header reports the total visible records matching the query.
+
+Internal and external tickets use the same upload limits for creation and replies. Requests exceeding the configured attachment count, file size, or body size return `413`.
 
 Attachment paths remain under `/uploads/`. Send the bearer token in the `Authorization` header when downloading a file. Browsers can fetch the file with that header and use the returned blob for a preview or download.
 
@@ -337,7 +362,6 @@ External message responses label the sender as `customer` or `support`. The admi
 
 ## Roadmap
 
-- [ ] Pagination for list endpoints (`/users`, `/tickets`, `/departments`)
 - [ ] Distinct permissions for the `agent` role (currently defined but not enforced separately from `admin`)
 - [ ] Narrower exception handling in service methods, with a global exception handler
 - [ ] Configurable CORS origins per environment

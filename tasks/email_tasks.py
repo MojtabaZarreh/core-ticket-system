@@ -1,5 +1,6 @@
 import resend
 from core.config import settings
+from core.logger import logger
 
 def send_email_in_background(user_email: str, verify_code: int) -> None:
     resend.api_key = settings.RESEND_API_KEY
@@ -11,6 +12,7 @@ def send_email_in_background(user_email: str, verify_code: int) -> None:
         "html": f"<strong>{verify_code}</strong>",
     }
 
-    resend.Emails.send(params)
-    
- 
+    try:
+        resend.Emails.send(params)
+    except Exception as exc:
+        logger.warning("Could not send verification email: %s", type(exc).__name__)
