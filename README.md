@@ -267,7 +267,18 @@ User ─┬── owns many ──> Ticket ── has many ──> Message
 current_user = Depends(require_roles(Role.ADMIN, Role.USER))
 ```
 
-Users can access their own tickets. Admins can access tickets in departments they belong to and tickets without a department. The same scope applies to lists, details, replies, closing, and downloads.
+Users can access their own tickets. Department admins can access tickets in their departments and tickets without a department. The initial administrator created by `create_superuser` has global ticket access. The same scope applies to lists, details, replies, closing, and downloads.
+
+For an existing active admin who should manage all tickets, run the migration and explicitly grant access by username:
+
+```bash
+docker compose build app
+docker compose run --rm app alembic upgrade head
+docker compose run --rm app python -m create_superuser --grant-global-ticket-access YOUR_ADMIN_USERNAME
+docker compose up -d app
+```
+
+Then open `GET /api/v1/tickets/` with that admin's token and no `support_service_id` query parameter to see tickets from all sources.
 
 ---
 

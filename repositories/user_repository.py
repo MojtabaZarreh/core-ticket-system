@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User, Role
 from schemas.user import UserCreateSchema, UserUpdateSchema
-from sqlalchemy import select, update
 from core.security import hash_password
 from sqlalchemy import select, text, update
 
@@ -19,10 +18,11 @@ class UserRepository:
         return result.scalar_one_or_none()
     
     @staticmethod
-    async def get_user_by_uuid(db: AsyncSession, data: str):
-        user_uuid = data
-        result = await db.execute(select(User).where(User.uuid==user_uuid))
-        return result.scalar_one_or_none()
+    async def get_user_by_uuid(db: AsyncSession, data: str, *, lock: bool = False) -> User | None:
+        stmt = select(User).where(User.uuid == data)
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await db.scalar(stmt)
     
     @staticmethod
     async def get_user_by_id(db: AsyncSession, data: int):
@@ -76,16 +76,23 @@ class UserRepository:
             if await UserRepository.has_admin(db):
                 return None
             data.role = Role.ADMIN
-            return await UserRepository.create_user(db=db, data=data)
+            user = await UserRepository.create_user(db=db, data=data)
+            user.has_global_ticket_access = True
+            return user
+
+    @staticmethod
+    async def grant_global_ticket_access(db: AsyncSession, username: str) -> bool:
+        stmt = (
+            update(User)
+            .where(User.username == username, User.role == Role.ADMIN, User.is_active.is_(True))
+            .values(has_global_ticket_access=True)
+            .returning(User.id)
+        )
+        async with db.begin():
+            return (await db.scalar(stmt)) is not None
     
     @staticmethod
-    async def update_user(db: AsyncSession, user_uuid: str, data: UserUpdateSchema) -> User | None:
-        result = await db.execute(select(User).where(User.uuid==user_uuid))
-        user = result.scalar_one_or_none()
-                
-        if not user:
-            return None
-        
+    async def update_user(db: AsyncSession, user: User, data: UserUpdateSchema) -> User:
         update_data = data.model_dump(exclude_unset=True, exclude_none=True)
         if update_data.get("email", user.email) != user.email:
             update_data["is_email_verified"] = False
@@ -101,18 +108,7 @@ class UserRepository:
         return user
     
     @staticmethod
-    async def deactivate_user(db: AsyncSession, user_uuid: str):
-        result = await db.execute(select(User).where(User.uuid==user_uuid))
-        user = result.scalar_one_or_none()
-        
-        if not user:
-            return None
-        
-        if user.is_active:
-            user.is_active = False
-    
-            await db.commit()
-            await db.refresh(user)
-        
+    async def deactivate_user(db: AsyncSession, user: User) -> User:
+        user.is_active = False
+        await db.commit()
         return user
-        

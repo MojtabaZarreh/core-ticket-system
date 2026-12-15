@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from repositories.user_repository import UserRepository
 from schemas.user import UserCreateSchema, UserUpdateSchema
-from models.user import Role
+from models.user import Role, User
 from fastapi import HTTPException
 from repositories.department_repository import DepartmentRepository
 from core.redis import redis_client
@@ -43,13 +43,24 @@ class UserService:
         return await UserRepository.get_all_users(db=db)
     
     @staticmethod
-    async def update_user(db: AsyncSession, data: UserUpdateSchema, user_uuid: str):
-        return await UserRepository.update_user(db=db, data=data, user_uuid=user_uuid)
+    async def update_user(db: AsyncSession, data: UserUpdateSchema, user_uuid: str, current_user: User):
+        user = await UserService._get_editable_user(db, user_uuid, current_user)
+        return await UserRepository.update_user(db=db, data=data, user=user)
     
     @staticmethod
     async def get_user_profile(db: AsyncSession, user_uuid: str):
         return await UserRepository.get_user_by_uuid(db=db, data=user_uuid)
     
     @staticmethod
-    async def deactivate_user(db: AsyncSession, user_uuid: str):
-        return await UserRepository.deactivate_user(db=db, user_uuid=user_uuid)
+    async def deactivate_user(db: AsyncSession, user_uuid: str, current_user: User):
+        user = await UserService._get_editable_user(db, user_uuid, current_user)
+        return await UserRepository.deactivate_user(db=db, user=user)
+
+    @staticmethod
+    async def _get_editable_user(db: AsyncSession, user_uuid: str, current_user: User) -> User:
+        user = await UserRepository.get_user_by_uuid(db=db, data=user_uuid, lock=True)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if user.has_global_ticket_access and not current_user.has_global_ticket_access:
+            raise HTTPException(status_code=403, detail="Global ticket administrators are protected")
+        return user

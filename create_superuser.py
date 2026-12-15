@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import sys
 from getpass import getpass
@@ -14,7 +15,30 @@ async def create_superuser(data: UserCreateSchema) -> bool:
         await engine.dispose()
 
 
+async def grant_global_ticket_access(username: str) -> bool:
+    engine.echo = False
+    try:
+        async with AsyncSessionLocal() as db:
+            return await UserRepository.grant_global_ticket_access(db=db, username=username)
+    finally:
+        await engine.dispose()
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Set up the initial ticket administrator.")
+    parser.add_argument(
+        "--grant-global-ticket-access",
+        metavar="USERNAME",
+        help="Grant access to all tickets to an existing active administrator.",
+    )
+    args = parser.parse_args()
+    if args.grant_global_ticket_access is not None:
+        if not asyncio.run(grant_global_ticket_access(args.grant_global_ticket_access)):
+            print("No active administrator found for that username.", file=sys.stderr)
+            return 1
+        print("Global ticket access granted.")
+        return 0
+
     try:
         username = input("Username: ").strip()
         email = input("Email: ").strip()
@@ -41,7 +65,7 @@ def main() -> int:
         return 1
 
     if not created:
-        print("Superuser setup requires an empty users table.", file=sys.stderr)
+        print("Initial administrator setup requires that no administrator exists.", file=sys.stderr)
         return 1
 
     print(f"Superuser {username} created.")
