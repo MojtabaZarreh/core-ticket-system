@@ -48,6 +48,10 @@ function directory(container, settings, context) {
     }
   }
   load();
+  if (openNew && context.query.get("add") === "1") {
+    history.replaceState(null, "", "#" + settings.page);
+    settings.create(load);
+  }
 }
 
 function optionPicker(path, label, name, caption) {

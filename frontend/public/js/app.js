@@ -15,7 +15,7 @@ let navigation;
 let topbarTitle;
 let menu;
 let profile;
-let profileMenu;
+
 let mobileDrawer;
 let compactNav = false;
 try {
@@ -24,8 +24,8 @@ try {
   // The sidebar still works when browser storage is unavailable.
 }
 const items = [
-  ["overview", t("Overview", "نمای کلی"), "grid"],
-  ["tickets", t("Inbox", "صندوق تیکت‌ها"), "inbox"],
+  ["overview", t("Home", "خانه"), "grid"],
+  ["tickets", t("Tickets", "تیکت‌ها"), "inbox"],
   ["departments", t("Departments", "دپارتمان‌ها"), "layers"],
   ["services", t("Services", "سرویس‌ها"), "link"],
   ["users", t("Users", "کاربران"), "users", true],
@@ -40,8 +40,7 @@ function navigate(page, query = {}) {
 
 function brand(link = false) {
   return el(link ? "a" : "div", { class: "brand", href: link ? "#overview" : undefined },
-    el("span", { class: "brand-mark" }, icon("ticket")),
-    el("span", { dir: "ltr" }, "Core", el("b", {}, "Desk")));
+    t("Ticket administration", "مدیریت تیکت‌ها"));
 }
 
 function languageButton() {
@@ -63,7 +62,7 @@ document.addEventListener("input", event => {
 
 function closeDialogs() {
   for (const opened of document.querySelectorAll("dialog[open]")) opened.close();
-  if (profileMenu) profileMenu.open = false;
+
 }
 
 function loginScreen(message = "") {
@@ -112,9 +111,8 @@ function userIdentity(user) {
 }
 
 function updateProfile() {
-  profile.replaceChildren(...userIdentity(session.user));
-  profileMenu.querySelector("summary").replaceChildren(
-    ...userIdentity(session.user), icon("down"));
+  profile.textContent = session.user.full_name || session.user.username;
+  profile.title = roleLabel(session.user.role);
 }
 
 function updateUser(user) {
@@ -122,12 +120,34 @@ function updateUser(user) {
   updateProfile();
 }
 
+function modules(sidebar = false, active) {
+  const groups = [
+    [t("Support", "پشتیبانی"), ["tickets", "departments", "services"]],
+    [t("Accounts and permissions", "حساب‌ها و دسترسی‌ها"), ["users", "account"]],
+  ];
+  const manage = session.user.role === "superuser";
+  return groups.map(([caption, keys]) => {
+    const rows = keys.filter(key => key !== "users" || manage).map(key => {
+      const [, title, symbol] = items.find(item => item[0] === key);
+      const href = "#" + key;
+      const editable = key === "account" || (manage && key !== "tickets");
+      const action = editable ? t("Change", "ویرایش") : t("View", "مشاهده");
+      const add = manage && ["users", "departments", "services"].includes(key);
+      return el("li", {},
+        el("a", { href, title, "data-page": key, "aria-current": key === active ? "page" : undefined },
+          sidebar && icon(symbol), title),
+        add && el("a", { href: href + "?add=1", class: "add", "aria-label": t("Add", "افزودن") + " " + title },
+          icon("plus"), t("Add", "افزودن")),
+        !sidebar && el("a", { href, class: "change" }, icon(editable ? "edit" : "forward"), action));
+    });
+    return el("section", { class: "module" }, el("h2", {}, caption), el("ul", {}, rows));
+  });
+}
+
 function navLinks(id, active) {
-  return el("nav", { id, "aria-label": t("Workspace navigation", "ناوبری پنل") }, el("ul", {},
-    items.filter(([, , , restricted]) => !restricted || session.user.role === "superuser")
-      .map(([key, title, symbol]) => el("li", {}, el("a", {
-        title, href: "#" + key, "data-page": key, "aria-label": title, "aria-current": key === active ? "page" : undefined,
-      }, icon(symbol), el("span", { class: "nav-item-text" }, title))))));
+  return el("nav", { id, "aria-label": t("Navigation", "ناوبری") },
+    el("a", { class: "home-link", href: "#overview", "data-page": "overview" }, items[0][1]),
+    modules(true, active));
 }
 
 function showMobileNav() {
@@ -145,7 +165,7 @@ function showMobileNav() {
 
 function createWorkspace() {
   navigation = navLinks("staff-navigation");
-  profile = el("a", { class: "profile-link", href: "#account", "aria-label": t("My account", "حساب من") });
+  profile = el("bdi");
   const collapse = button("", { tone: "ghost", class: "collapse-toggle", iconName: "sidebar",
     action: () => {
       compactNav = !compactNav;
@@ -157,31 +177,29 @@ function createWorkspace() {
       }
     },
   });
-  const aside = el("aside", { class: "sidebar", id: "panel-sidebar" },
-    el("div", { class: "sidebar-heading" }, brand(true), collapse),
-    el("div", { class: "sidebar-divider" }), navigation,
-    el("div", { class: "sidebar-footer" }, profile,
-      button(t("Sign out", "خروج از حساب"), { tone: "ghost", iconName: "logout", "aria-label": t("Sign out", "خروج از حساب"),
-        class: "sidebar-logout", action: logout })));
+  const filter = el("input", { type: "search", placeholder: t("Start typing to filter…", "جست‌وجو در منو…"),
+    "aria-label": t("Filter navigation", "فیلتر منو") });
+  filter.oninput = () => {
+    for (const row of navigation.querySelectorAll("li")) {
+      row.hidden = !row.firstChild.textContent.toLowerCase().includes(filter.value.trim().toLowerCase());
+    }
+  };
+  const aside = el("aside", { class: "sidebar", id: "panel-sidebar" }, filter, navigation);
   menu = button(t("Menu", "منو"), { tone: "ghost", class: "menu-toggle", "aria-expanded": "false", "aria-haspopup": "dialog",
     iconName: "menu", action: showMobileNav });
   topbarTitle = el("span", { class: "topbar-current" });
   main = el("main", { id: "workspace-content", class: "workspace-content", tabindex: "-1" });
-  profileMenu = el("details", { class: "topbar-profile" },
-    el("summary", { "aria-label": t("Account menu", "منوی حساب") }),
-    el("div", { class: "profile-popover" },
-      el("a", { href: "#account", class: "profile-action" }, icon("account"), t("My account", "حساب من")),
-      button(t("Sign out", "خروج از حساب"), { tone: "ghost", iconName: "logout", class: "profile-action", action: () => {
-        profileMenu.open = false;
-        logout();
-      } })));
   updateProfile();
-  const top = el("header", { class: "topbar" },
-    el("div", { class: "topbar-trail" }, menu,
-      el("span", { class: "muted trail-root" }, t("Workspace", "پنل مدیریت")),
-      el("span", { class: "trail-separator", "aria-hidden": "true" }, "/"), topbarTitle),
-    el("div", { class: "tools" }, languageButton(), profileMenu));
-  workspace = el("div", { class: "workspace" }, aside, el("div", { class: "workspace-main" }, top, main));
+  const top = el("header", { class: "topbar" }, menu, brand(true),
+    el("div", { class: "tools" },
+      el("span", { class: "welcome" }, t("Welcome, ", "خوش آمدید، "), profile),
+      el("a", { href: "#account" }, items.at(-1)[1]), "/",
+      languageButton(), "/",
+      button(t("Sign out", "خروج"), { tone: "ghost", action: logout })));
+  const trail = el("nav", { class: "breadcrumbs" }, el("a", { href: "#overview" }, items[0][1]),
+    icon("forward"), topbarTitle);
+  workspace = el("div", { class: "workspace" }, top, trail,
+    el("div", { class: "workspace-main" }, aside, collapse, main));
   function writeCompactState() {
     workspace.classList.toggle("compact-nav", compactNav);
     const label = compactNav ? t("Expand sidebar", "باز کردن نوار کناری") : t("Collapse sidebar", "جمع کردن نوار کناری");
@@ -210,7 +228,10 @@ function renderRoute() {
   const route = items.find(([key]) => key === page);
   const allowed = route && (!route[3] || session.user.role === "superuser");
   const label = allowed ? route[1] : t("Requested page", "صفحهٔ درخواستی");
-  topbarTitle.textContent = label;
+  workspace.classList.toggle("index", page === "overview");
+  topbarTitle.replaceChildren(...(ticketId && page === "tickets"
+    ? [el("a", { href: inboxHref }, label), icon("forward"), t("Ticket details", "جزئیات تیکت")]
+    : [label]));
   document.title = label + t(" — Support desk", " | میز پشتیبانی");
   for (const link of navigation.querySelectorAll("a[data-page]")) {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
@@ -226,7 +247,7 @@ function renderRoute() {
   const context = { ...session, signal: activeRoute.signal, query, navigate, updateUser, inboxHref };
   if (page === "overview") {
     inboxHref = "#overview";
-    overview(view, context);
+    overview(view, context, modules());
   } else if (page === "tickets" && ticketId) {
     let uuid;
     try {
@@ -265,15 +286,6 @@ setSessionExpiredHandler(() => {
   if (session) loginScreen(t("Session expired. Sign in again.", "نشست شما پایان یافته است. دوباره وارد شوید."));
 });
 window.addEventListener("hashchange", renderRoute);
-document.addEventListener("pointerdown", (event) => {
-  if (profileMenu?.open && !profileMenu.contains(event.target)) profileMenu.open = false;
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && profileMenu?.open) {
-    profileMenu.open = false;
-    profileMenu.querySelector("summary").focus();
-  }
-});
 window.matchMedia("(min-width: 861px)").addEventListener("change", (event) => {
   if (event.matches && mobileDrawer?.open) mobileDrawer.close();
 });

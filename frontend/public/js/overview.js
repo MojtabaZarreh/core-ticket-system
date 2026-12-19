@@ -1,8 +1,7 @@
 import { request } from "./api.js";
 import { locale, t } from "./locale.js";
 import { svg } from "./icons.js";
-import { ticketRow } from "./tickets.js";
-import { button, el, failure, icon, loading, number, pageTitle, state, statuses, table } from "./ui.js";
+import { button, el, failure, icon, loading, number, formatDate, state, statuses } from "./ui.js";
 
 function heading(symbol, title, action) {
   return el("header", { class: "section-heading" }, el("h2", {}, icon(symbol), title), action);
@@ -68,14 +67,15 @@ function activity(data) {
 }
 
 function recent(tickets) {
-  return [heading("inbox", t("Recent tickets", "جدیدترین تیکت‌ها"),
-    el("a", { class: "view-all", href: "#tickets" }, t("View all", "مشاهده همه"), icon("forward"))),
-  tickets.length ? table([t("ID", "شناسه"), t("Subject", "موضوع"), t("Requester", "درخواست‌دهنده"),
-    t("Source", "منبع"), t("Priority", "اولویت"), t("Status", "وضعیت"), t("Assignment", "مسئول"), t("Created", "زمان ثبت")],
-  tickets.map(ticketRow), "ticket-table") : state(t("No tickets yet", "هنوز تیکتی ثبت نشده است"))];
+  return [el("h2", {}, t("Recent tickets", "تیکت‌های اخیر")),
+    tickets.length ? el("ul", {}, tickets.map(ticket => el("li", {},
+      el("a", { href: "#tickets/" + encodeURIComponent(ticket.uuid), dir: "auto" }, ticket.subject),
+      el("small", {}, statuses[ticket.status], " · ", formatDate(ticket.created_at)))))
+      : state(t("No tickets yet", "هنوز تیکتی ثبت نشده است")),
+    el("a", { href: "#tickets" }, t("All tickets", "همه تیکت‌ها"))];
 }
 
-export function overview(view, { signal, user }) {
+export function overview(view, { signal }, modules) {
   const charts = el("div", { class: "charts" });
   const loaders = [];
   function panel(parent, url, render) {
@@ -95,12 +95,13 @@ export function overview(view, { signal, user }) {
     loaders.push(load);
     load();
   }
-  const scope = user.role === "superuser" ? t("All departments", "همه دپارتمان‌ها") :
-    t("Your departments and tickets without a department", "دپارتمان‌های شما و تیکت‌های بدون دپارتمان");
-  const today = new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(new Date());
-  view.append(pageTitle(t("Overview", "نمای کلی"), today + " · " + scope,
-    button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loaders.forEach(load => load()) })), charts);
+  const recentTickets = el("aside", { class: "recent" });
+  view.append(el("h1", {}, t("Site administration", "مدیریت سامانه")),
+    el("div", { class: "dashboard" }, el("div", { class: "index-main" }, modules,
+      el("div", { class: "report-title" }, el("h2", {}, t("Ticket reports", "گزارش تیکت‌ها")),
+        button(t("Refresh", "به‌روزرسانی"), { tone: "ghost", iconName: "refresh", action: () => loaders.forEach(load => load()) })),
+      charts), recentTickets));
   panel(charts, "panel/ticket-activity", activity);
   panel(charts, "panel/ticket-summary", breakdown);
-  panel(view, "tickets/?limit=6", recent);
+  panel(recentTickets, "tickets/?limit=6", recent);
 }
