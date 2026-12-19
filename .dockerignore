@@ -22,3 +22,5 @@ logs/*
 Dockerfile
 docker-compose.yml
 frontend/
+
+.env.setup.*

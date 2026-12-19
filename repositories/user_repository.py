@@ -64,8 +64,10 @@ class UserRepository:
         return list(users.all()), total or 0
     
     @staticmethod
-    async def has_admin(db: AsyncSession) -> bool:
+    async def has_admin(db: AsyncSession, *, active_only: bool = False) -> bool:
         stmt = select(User.id).where(User.role.in_((Role.ADMIN, Role.SUPERUSER))).limit(1)
+        if active_only:
+            stmt = stmt.where(User.is_active.is_(True))
         return (await db.scalar(stmt)) is not None
     
     @staticmethod

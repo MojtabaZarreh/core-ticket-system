@@ -150,17 +150,27 @@ core-ticket-system/
 
 ### Option A — Docker Compose (recommended)
 
+Run from an interactive terminal on a Linux host with Docker Engine, Docker Compose v2 with `up --wait` and `--wait-timeout`, and OpenSSL.
+
 ```bash
-# 1. Clone the repository
 git clone https://github.com/MojtabaZarreh/core-ticket-system.git
 cd core-ticket-system
-
-# 2. Copy and fill in environment variables
-cp .env.example .env
-
-# 3. Build and start the staff panel, API, PostgreSQL, and Redis
-docker compose up --build -d
+sh setup.sh
 ```
+
+On first run, setup writes a private `.env` with random PostgreSQL and JWT credentials. It builds the images, starts the services, waits for migrations and health checks, then prompts for the first superuser. Enter a username, email, phone, optional full name and password twice. The password is hidden. No default panel account is created.
+
+Open [the staff panel](http://127.0.0.1:9002) and sign in with the username and password you chose. For a remote server, run this on your computer and leave the SSH session open. Replace `USER@SERVER` with your SSH destination.
+
+```bash
+ssh -N -L 9002:127.0.0.1:9002 USER@SERVER
+```
+
+- If the current images are already built or you cancelled account creation, run `sh setup.sh --no-build`.
+- Setup preserves an existing `.env` and never resets an account. If an admin exists, see [Superuser setup](#superuser-setup) for explicit promotion. If all staff are inactive, recover the original account before proceeding.
+- Back up `.env` with the database. Restore it before using an existing PostgreSQL volume. Generating new credentials does not change the password of an initialized database.
+- New setups bind the API and panel to loopback. Older environments without `TICKET_BIND_IP` keep their previous API and panel bindings. PostgreSQL and Redis host ports bind to loopback. For public access, use an HTTPS reverse proxy to the panel on port 9002, set `PANEL_SECURE_COOKIES=true` and rerun setup. Set `RESEND_API_KEY` for email delivery.
+- To start manually with your own configured `.env`, run `docker compose up --build -d`. For a new Compose database, match `TICKET_DB_PASSWORD` to the password in `DATABASE_URL`.
 
 | Service | Container | Port |
 |---|---|---|
@@ -169,7 +179,7 @@ docker compose up --build -d
 | PostgreSQL 16 | `ticket_postgres` | `5432` |
 | Redis 7 | `ticket_redis` | `6379` |
 
-The sample environment uses the Compose service hostnames and the development database settings. Set the JWT secret and Resend key in your local `.env` file.
+The sample credentials in `.env.example` are for local development only.
 
 The app container runs `alembic upgrade head` before starting Uvicorn, so migrations apply automatically on every startup. Uploaded files and logs persist via the `./uploads` and `./logs` bind mounts.
 
