@@ -70,7 +70,8 @@ function recent(tickets) {
   return [el("h2", {}, t("Recent tickets", "تیکت‌های اخیر")),
     tickets.length ? el("ul", {}, tickets.map(ticket => el("li", {},
       el("a", { href: "#tickets/" + encodeURIComponent(ticket.uuid), dir: "auto" }, ticket.subject),
-      el("small", {}, statuses[ticket.status], " · ", formatDate(ticket.created_at)))))
+      el("small", {}, el("i", { class: ticket.status }), statuses[ticket.status],
+        el("time", { datetime: ticket.created_at }, formatDate(ticket.created_at))))))
       : state(t("No tickets yet", "هنوز تیکتی ثبت نشده است")),
     el("a", { href: "#tickets" }, t("All tickets", "همه تیکت‌ها"))];
 }
@@ -96,11 +97,11 @@ export function overview(view, { signal }, modules) {
     load();
   }
   const recentTickets = el("aside", { class: "recent" });
-  view.append(el("h1", {}, t("Site administration", "مدیریت سامانه")),
-    el("div", { class: "dashboard" }, el("div", { class: "index-main" }, modules,
-      el("div", { class: "report-title" }, el("h2", {}, t("Ticket reports", "گزارش تیکت‌ها")),
-        button(t("Refresh", "به‌روزرسانی"), { tone: "ghost", iconName: "refresh", action: () => loaders.forEach(load => load()) })),
-      charts), recentTickets));
+  view.append(
+    el("div", { class: "report-title" }, el("h1", {}, t("Overview", "نمای کلی")),
+      button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loaders.forEach(load => load()) })),
+    el("div", { class: "dashboard" }, el("div", { class: "index-main" }, modules), recentTickets),
+    charts);
   panel(charts, "panel/ticket-activity", activity);
   panel(charts, "panel/ticket-summary", breakdown);
   panel(recentTickets, "tickets/?limit=6", recent);
