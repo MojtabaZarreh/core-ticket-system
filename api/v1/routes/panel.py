@@ -106,3 +106,9 @@ async def end_session(request: Request, db: AsyncSession = Depends(get_db)):
 async def ticket_summary(response: Response, db: AsyncSession = Depends(get_db), user: User = Depends(staff_user)):
     response.headers["Cache-Control"] = "no-store"
     return await TicketRepository.count_tickets_by_status(db=db, user=user)
+
+
+@router.get("/ticket-activity")
+async def ticket_activity(response: Response, db: AsyncSession = Depends(get_db), user: User = Depends(staff_user)):
+    response.headers["Cache-Control"] = "no-store"
+    return await TicketRepository.daily_ticket_counts(db=db, user=user)
