@@ -1,14 +1,30 @@
-/* Estedad variable, cec9850 from aminabedi68/Estedad. See fonts/OFL-Estedad.txt. */
+/* rastikerdar/shabnam-font @ 5283d80, Without-Latin. See fonts/OFL-Shabnam.txt. */
 @font-face {
-  font-family: Estedad;
-  src: url("./fonts/estedad-variable.woff2") format("woff2");
+  font-family: Shabnam;
+  src: url("./fonts/Shabnam-WOL.woff2") format("woff2");
   font-display: swap;
-  font-weight: 100 900;
+  font-weight: 400;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: Shabnam;
+  src: url("./fonts/Shabnam-Medium-WOL.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 500;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: Shabnam;
+  src: url("./fonts/Shabnam-Bold-WOL.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 700;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 :root {
-  font: 400 14px/1.75 Estedad, "Vazirmatn Variable", Tahoma, sans-serif;
+  font: 400 14px/1.75 Shabnam, "Vazirmatn Variable", Tahoma, sans-serif;
   color: #191919;
   background: #fff;
   --text: #191919;
