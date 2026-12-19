@@ -1,4 +1,9 @@
 const paths = {
+  clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6h4",
+  calendar: "M3 5h18v16H3z M7 3v4m10-4v4M3 10h18",
+  sort: "M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4",
+  checks: "M2 12l5 5L18 6 M10 15l3 3L23 8",
+
   ticket: "M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z M14 5v2m0 4v2m0 4v2",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   inbox: "M3 12l3-8h12l3 8v7H3z M3 12h5l2 3h4l2-3h5",

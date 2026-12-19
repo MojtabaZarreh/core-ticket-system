@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import Date, cast, func, or_, select, true, update
+from sqlalchemy import Date, case, cast, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -56,6 +56,10 @@ class TicketRepository:
         priority: str | None = None,
         origin: str | None = None,
         search: str | None = None,
+        assignment: str | None = None,
+        created_from: date | None = None,
+        created_to: date | None = None,
+        sort: str = "newest",
     ) -> tuple[list[Ticket], int]:
         conditions = [TicketRepository.visible_to(user)]
         if support_service_id is not None:
@@ -68,9 +72,35 @@ class TicketRepository:
             conditions.append(Ticket.support_service_id.is_(None))
         elif origin == "external":
             conditions.append(Ticket.support_service_id.is_not(None))
+        if assignment == "mine":
+            conditions.append(Ticket.assigned_agent_id == user.id)
+        elif assignment == "unassigned":
+            conditions.append(Ticket.assigned_agent_id.is_(None))
+        elif assignment == "assigned":
+            conditions.append(Ticket.assigned_agent_id.is_not(None))
+        if created_from:
+            conditions.append(Ticket.created_at >= created_from)
+        if created_to and created_to < date.max:
+            conditions.append(Ticket.created_at < created_to + timedelta(days=1))
         if search and search.strip():
             term = search.strip()
-            conditions.append(or_(Ticket.subject.icontains(term, autoescape=True), Ticket.uuid == term))
+            conditions.append(or_(
+                Ticket.subject.icontains(term, autoescape=True),
+                Ticket.uuid.istartswith(term.removeprefix("#"), autoescape=True) if term != "#" else Ticket.uuid == term,
+                Ticket.external_user_id.icontains(term, autoescape=True),
+                Ticket.user.has(User.full_name.icontains(term, autoescape=True)),
+            ))
+
+        priority_order = case({"low": 1, "medium": 2, "high": 3}, value=Ticket.priority, else_=0)
+        ordering = {
+            "oldest": (Ticket.created_at.asc(), Ticket.id.asc()),
+            "priority": (priority_order.desc(), Ticket.created_at.desc(), Ticket.id.desc()),
+            "low_first": (priority_order.asc(), Ticket.created_at.desc(), Ticket.id.desc()),
+            "subject": (Ticket.subject.asc(), Ticket.id.asc()),
+            "subject_desc": (Ticket.subject.desc(), Ticket.id.desc()),
+            "status_desc": (Ticket.status.desc(), Ticket.id.desc()),
+            "status": (Ticket.status.asc(), Ticket.id.desc()),
+        }.get(sort, (Ticket.created_at.desc(), Ticket.id.desc()))
         stmt = (
             select(Ticket)
             .options(
@@ -80,7 +110,7 @@ class TicketRepository:
                 selectinload(Ticket.support_service),
             )
             .where(*conditions)
-            .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+            .order_by(*ordering)
             .offset(offset)
             .limit(limit)
         )

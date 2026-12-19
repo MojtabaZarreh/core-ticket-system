@@ -9,19 +9,19 @@
 
 :root {
   font: 400 14px/1.75 Estedad, "Vazirmatn Variable", Tahoma, sans-serif;
-  color: #202f39;
+  color: #191919;
   background: #fff;
-  --text: #202f39;
+  --text: #191919;
   --muted: #596173;
-  --border: #e0e6e7;
+  --border: #dedede;
   --surface: #fff;
   --canvas: #fff;
-  --primary: #176761;
-  --primary-dark: #104944;
-  --primary-soft: #e8f4f1;
-  --focus: #176761;
+  --primary: #2255cf;
+  --primary-dark: #163da2;
+  --primary-soft: #edf2ff;
+  --focus: #2255cf;
   --radius: 6px;
-  --small-radius: 4px;
+  --small-radius: 7px;
   --shadow: none;
   --motion: 180ms cubic-bezier(.2, .7, .3, 1);
 }
@@ -71,7 +71,7 @@ time { white-space: nowrap; }
   border-radius: var(--small-radius); font-weight: 400; transition: border-color var(--motion), box-shadow var(--motion);
 }
 .field input:focus, .field select:focus, .field textarea:focus, .composer textarea:focus {
-  border-color: #39827a; box-shadow: 0 0 0 3px #17676119; outline: none;
+  border-color: #416de0; box-shadow: 0 0 0 3px #2255cf19; outline: none;
 }
 input::placeholder, textarea::placeholder { color: #687184; opacity: 1; }
 input[dir="ltr"] { text-align: left; }
@@ -84,7 +84,7 @@ select { padding-inline-end: 8px; }
 
 .avatar {
   display: inline-grid; place-items: center; flex: 0 0 31px; width: 31px; height: 31px;
-  border-radius: 3px; color: #344a9b; background: #e8f4f1; font-weight: 730;
+  border-radius: 3px; color: #344a9b; background: #edf2ff; font-weight: 730;
 }
 .profile-caption { display: grid; gap: 0; min-width: 0; line-height: 1.34; }
 .profile-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
@@ -100,12 +100,11 @@ select { padding-inline-end: 8px; }
 
 .filters { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; padding: 0 15px 12px; }
 .filter-search { position: relative; flex: 3 1 220px; }
-.filter-search > .icon { position: absolute; inset-inline-start: 9px; inset-block-end: 11px; color: #6a758b; pointer-events: none; }
 .filter-search input { padding-inline-start: 32px; }
 .filters .button { min-height: 40px; }
 .mobile-filter { display: none; }
 .filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 15px 12px; }
-.filter-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 29px; padding: 2px 7px; background: #e8f4f1; color: #176761; font-size: 12px; }
+.filter-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 29px; padding: 2px 7px; background: #edf2ff; color: #2255cf; font-size: 12px; }
 .filter-chip .icon { transform: scale(.75); }
 .clear-filters { min-height: 29px; padding: 2px 7px; font-size: 12px; }
 
@@ -276,7 +275,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
 
-@media (max-width: 1060px) and (min-width: 701px) {
+@media (max-width: 1120px) and (min-width: 701px) {
   .ticket-table .column-date, .ticket-table th:last-child { display: none; }
   .ticket-table .id-cell, .ticket-table th:first-child { display: none; }
 }
@@ -290,7 +289,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .filters .filter-submit { font-size: 0; padding-inline: 9px; }
   .filters .button, .field input, .field select, .field textarea, .composer textarea { min-height: 44px; }
   .field input, .field select, .field textarea, .composer textarea { font-size: 16px; }
-  .filter-search > .icon { inset-block-end: 13px; }
   .filter-chips { padding-inline: 11px; }
   .table-scroll { overflow: visible; }
   .data-table, .data-table tbody { display: block; }

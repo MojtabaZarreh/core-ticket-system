@@ -186,7 +186,7 @@ Sign in with an existing administrator or superuser. On a new installation, crea
 
 - Administrators see the ticket queues they can access, can reply with attachments and close tickets, and can view the department and service directories. Staff can edit their own profiles.
 - Superusers can also manage users and department membership, create support services, and issue integration API keys.
-- The language switch on the sign-in page and in the workspace supports Persian (RTL) and English (LTR). The overview shows the latest six visible tickets, current status totals, and daily arrivals for 7 or 30 UTC days. The panel proxies API and attachment requests on the same origin. Panel sessions use HTTP-only cookies. Set `PANEL_SECURE_COOKIES=true` when deploying the panel over HTTPS.
+- The language switch on the sign-in page and in the workspace supports Persian (RTL) and English (LTR). The inbox opens first. Summary cards count all visible tickets before filters. Search by subject, requester name, external user ID, or UUID prefix. Date filters use inclusive UTC calendar days. Analytics shows the latest six visible tickets, current status totals, and daily arrivals for 7 or 30 UTC days. The panel proxies API and attachment requests on the same origin. Panel sessions use HTTP-only cookies. Set `PANEL_SECURE_COOKIES=true` when deploying the panel over HTTPS.
 
 ### Option B — API development (no Docker)
 
