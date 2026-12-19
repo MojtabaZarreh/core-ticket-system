@@ -150,7 +150,17 @@ core-ticket-system/
 
 ### Option A — Docker Compose (recommended)
 
-Run from an interactive terminal on a Linux host with Docker Engine, Docker Compose v2 with `up --wait` and `--wait-timeout`, and OpenSSL.
+**Windows** — Start Docker Desktop in Linux container mode. In CMD or PowerShell, run the following from an interactive terminal. The launcher uses Windows PowerShell 5.1 and does not require OpenSSL or Python on the host.
+
+```powershell
+git clone https://github.com/MojtabaZarreh/core-ticket-system.git
+cd core-ticket-system
+.\setup.cmd
+```
+
+If you already built the current images, run `.\setup.cmd --no-build`. You can also run `.\setup.ps1 -NoBuild` directly from PowerShell if your execution policy permits it.
+
+**Linux** — Run from an interactive terminal on a Linux host with Docker Engine, Docker Compose v2 with `up --wait` and `--wait-timeout`, and OpenSSL.
 
 ```bash
 git clone https://github.com/MojtabaZarreh/core-ticket-system.git
@@ -166,7 +176,7 @@ Open [the staff panel](http://127.0.0.1:9002) and sign in with the username and 
 ssh -N -L 9002:127.0.0.1:9002 USER@SERVER
 ```
 
-- If the current images are already built or you cancelled account creation, run `sh setup.sh --no-build`.
+- If the current images are already built or you cancelled account creation, run `sh setup.sh --no-build` on Linux or `.\setup.cmd --no-build` on Windows.
 - Setup preserves an existing `.env` and never resets an account. If an admin exists, see [Superuser setup](#superuser-setup) for explicit promotion. If all staff are inactive, recover the original account before proceeding.
 - Back up `.env` with the database. Restore it before using an existing PostgreSQL volume. Generating new credentials does not change the password of an initialized database.
 - New setups bind the API and panel to loopback. Older environments without `TICKET_BIND_IP` keep their previous API and panel bindings. PostgreSQL and Redis host ports bind to loopback. For public access, use an HTTPS reverse proxy to the panel on port 9002, set `PANEL_SECURE_COOKIES=true` and rerun setup. Set `RESEND_API_KEY` for email delivery.
