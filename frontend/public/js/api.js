@@ -1,36 +1,37 @@
+import { t } from "./locale.js";
 const sessionPath = "/api/v1/panel/session";
 let pendingRefresh;
 let onSessionExpired = () => {};
 
 const errorsByStatus = {
-  400: "اطلاعات واردشده را بررسی کنید.",
-  401: "نشست شما پایان یافته است. دوباره وارد شوید.",
-  403: "دسترسی لازم برای این عملیات را ندارید.",
-  404: "مورد درخواستی پیدا نشد.",
-  409: "این عملیات با وضعیت فعلی داده‌ها امکان‌پذیر نیست.",
-  413: "تعداد یا حجم فایل‌ها از سقف مجاز بیشتر است.",
-  422: "اطلاعات واردشده معتبر نیست.",
-  429: "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
-  500: "خطایی در سرور رخ داد. دوباره تلاش کنید.",
-  503: "سرویس موقتاً در دسترس نیست.",
+  400: t("Check the information you entered.", "اطلاعات واردشده را بررسی کنید."),
+  401: t("Session expired. Sign in again.", "نشست شما پایان یافته است. دوباره وارد شوید."),
+  403: t("You do not have permission to do this.", "دسترسی لازم برای این عملیات را ندارید."),
+  404: t("Item not found.", "مورد درخواستی پیدا نشد."),
+  409: t("This action conflicts with the current record.", "این عملیات با وضعیت فعلی داده‌ها امکان‌پذیر نیست."),
+  413: t("Too many files or upload too large.", "تعداد یا حجم فایل‌ها از سقف مجاز بیشتر است."),
+  422: t("Invalid input.", "اطلاعات واردشده معتبر نیست."),
+  429: t("Too many attempts. Try again later.", "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید."),
+  500: t("Server error. Try again.", "خطایی در سرور رخ داد. دوباره تلاش کنید."),
+  503: t("Service temporarily unavailable.", "سرویس موقتاً در دسترس نیست."),
 };
 const knownErrors = {
-  "Invalid credentials": "نام کاربری یا رمز عبور درست نیست.",
-  "Staff account required": "ورود به این پنل فقط برای ادمین و سوپریوزر امکان‌پذیر است.",
-  "Ticket not found": "تیکت پیدا نشد یا در محدودهٔ دسترسی شما نیست.",
-  "Ticket is closed": "این تیکت بسته شده است.",
-  "User not found": "کاربر پیدا نشد.",
-  "Department not found": "دپارتمان پیدا نشد.",
-  "Department still has tickets or members": "این دپارتمان هنوز تیکت یا عضو دارد.",
-  "Conflicting user data": "نام کاربری، ایمیل یا شماره تلفن قبلاً ثبت شده است.",
-  "Conflicting user or department data": "نام کاربری، ایمیل یا شماره تلفن تکراری است یا دپارتمان تغییر کرده است.",
-  "Support service slug already exists": "این شناسهٔ سرویس قبلاً ثبت شده است.",
-  "You cannot deactivate your own account": "امکان غیرفعال‌کردن حساب خودتان وجود ندارد.",
+  "Invalid credentials": t("Incorrect username or password.", "نام کاربری یا رمز عبور درست نیست."),
+  "Staff account required": t("Only administrators and superusers can sign in.", "ورود به این پنل فقط برای ادمین و سوپریوزر امکان‌پذیر است."),
+  "Ticket not found": t("Ticket missing or outside your access scope.", "تیکت پیدا نشد یا در محدودهٔ دسترسی شما نیست."),
+  "Ticket is closed": t("This ticket is closed.", "این تیکت بسته شده است."),
+  "User not found": t("User not found.", "کاربر پیدا نشد."),
+  "Department not found": t("Department not found.", "دپارتمان پیدا نشد."),
+  "Department still has tickets or members": t("This department still has tickets or members.", "این دپارتمان هنوز تیکت یا عضو دارد."),
+  "Conflicting user data": t("Username, email or phone already in use.", "نام کاربری، ایمیل یا شماره تلفن قبلاً ثبت شده است."),
+  "Conflicting user or department data": t("Duplicate user details or department changed.", "نام کاربری، ایمیل یا شماره تلفن تکراری است یا دپارتمان تغییر کرده است."),
+  "Support service slug already exists": t("Service ID already in use.", "این شناسهٔ سرویس قبلاً ثبت شده است."),
+  "You cannot deactivate your own account": t("You cannot deactivate your own account.", "امکان غیرفعال‌کردن حساب خودتان وجود ندارد."),
 };
 
 export class ApiError extends Error {
   constructor(response, detail) {
-    super(knownErrors[detail] || errorsByStatus[response.status] || "درخواست انجام نشد.");
+    super(knownErrors[detail] || errorsByStatus[response.status] || t("Request failed.", "درخواست انجام نشد."));
     this.status = response.status;
   }
 }
@@ -51,7 +52,7 @@ async function send(path, method, data, signal) {
     return await fetch(path, { method, headers, body, signal, credentials: "same-origin", cache: "no-store" });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new Error("ارتباط با سرور برقرار نشد. اتصال را بررسی کنید.");
+    throw new Error(t("Cannot reach the server. Check your connection.", "ارتباط با سرور برقرار نشد. اتصال را بررسی کنید."));
   }
 }
 

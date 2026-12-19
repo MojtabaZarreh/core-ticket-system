@@ -1,4 +1,6 @@
-from sqlalchemy import cast, func, or_, select, true, update
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import Date, cast, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -85,6 +87,22 @@ class TicketRepository:
         tickets = await db.scalars(stmt)
         total = await db.scalar(select(func.count(Ticket.id)).where(*conditions))
         return list(tickets.all()), total or 0
+
+    @staticmethod
+    async def daily_ticket_counts(db: AsyncSession, user: User) -> dict[str, int]:
+        # Ticket.created_at stores naive UTC timestamps.
+        today = datetime.now(timezone.utc).date()
+        start = today - timedelta(days=29)
+        day = func.date(Ticket.created_at, type_=Date)
+        stmt = (
+            select(day, func.count(Ticket.id))
+            .where(TicketRepository.visible_to(user), Ticket.created_at >= start, Ticket.created_at < today + timedelta(days=1))
+            .group_by(day)
+            .order_by(day)
+        )
+        counts = dict((await db.execute(stmt)).all())
+        days = (start + timedelta(days=i) for i in range(30))
+        return {day.isoformat(): counts.get(day, 0) for day in days}
 
     @staticmethod
     async def count_tickets_by_status(db: AsyncSession, user: User) -> dict[str, int]:

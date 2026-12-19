@@ -1,9 +1,12 @@
-export const number = new Intl.NumberFormat("fa-IR");
-const date = new Intl.DateTimeFormat("fa-IR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+import { icon } from "./icons.js";
+export { icon };
+import { t, locale } from "./locale.js";
+export const number = new Intl.NumberFormat(locale);
+const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export const statuses = { open: "باز", in_progress: "در حال رسیدگی", resolved: "حل‌شده", closed: "بسته" };
-export const priorities = { low: "کم", medium: "متوسط", high: "زیاد" };
-export const roles = { user: "کاربر", agent: "کارشناس", admin: "ادمین", superuser: "سوپریوزر" };
+export const statuses = { open: t("Open", "باز"), in_progress: t("In progress", "در حال رسیدگی"), resolved: t("Resolved", "حل‌شده"), closed: t("Closed", "بسته") };
+export const priorities = { low: t("Low", "کم"), medium: t("Medium", "متوسط"), high: t("High", "زیاد") };
+export const roles = { user: t("User", "کاربر"), agent: t("Agent", "کارشناس"), admin: t("Admin", "ادمین"), superuser: t("Superuser", "سوپریوزر") };
 
 export function el(tag, attrs = {}, ...children) {
   const element = document.createElement(tag);
@@ -19,9 +22,6 @@ export function el(tag, attrs = {}, ...children) {
   return element;
 }
 
-export function icon(name) {
-  return el("span", { class: "icon icon-" + name, "aria-hidden": "true" });
-}
 
 export function button(text, { tone = "secondary", iconName, action, type = "button", class: extraClass = "", ...attributes } = {}) {
   return el("button", { class: "button button-" + tone + " " + extraClass, type, onclick: action, ...attributes },
@@ -34,7 +34,7 @@ export function badge(value, labels, kind) {
 }
 
 export function avatar(name, className = "") {
-  const initial = name?.trim().charAt(0).toUpperCase() || "؟";
+  const initial = name?.trim().charAt(0).toUpperCase() || t("?", "؟");
   return el("span", { class: "avatar " + className, "aria-hidden": "true" }, initial);
 }
 
@@ -57,13 +57,13 @@ export function state(title, body, actions, kind = "") {
 
 export function loading() {
   return el("div", { class: "loading", role: "status" },
-    el("span", { class: "sr-only" }, "در حال دریافت اطلاعات…"),
+    el("span", { class: "sr-only" }, t("Loading…", "در حال دریافت اطلاعات…")),
     el("div", { class: "skeleton", "aria-hidden": "true" },
       [1, 2, 3].map(() => el("div", { class: "skeleton-row" }, el("i"), el("i"), el("i")))));
 }
 
 export function failure(error, retry) {
-  return state("دریافت اطلاعات انجام نشد", error.message, button("تلاش دوباره", { action: retry }), "error");
+  return state(t("Could not load data", "دریافت اطلاعات انجام نشد"), error.message, button(t("Retry", "تلاش دوباره"), { action: retry }), "error");
 }
 
 let toastTimer;
@@ -72,7 +72,7 @@ export function notify(message, error = false) {
   const toast = el("div", { class: "toast" + (error ? " toast-error" : "") },
     el("span", { class: "toast-icon" }, icon(error ? "notice" : "check")),
     el("span", {}, message),
-    button("", { class: "toast-dismiss", tone: "ghost", iconName: "close", "aria-label": "بستن اعلان",
+    button("", { class: "toast-dismiss", tone: "ghost", iconName: "close", "aria-label": t("Dismiss notification", "بستن اعلان"),
       action: () => toast.remove() }));
   window.clearTimeout(toastTimer);
   region.replaceChildren(toast);
@@ -98,12 +98,12 @@ export function pager(total, limit, offset, change) {
   const max = number.format(Math.min(offset + limit, total));
   const currentPage = number.format(Math.floor(offset / limit) + 1);
   const pages = number.format(Math.ceil(total / limit));
-  return el("nav", { class: "pager", "aria-label": "صفحه‌بندی" },
-    el("span", { class: "muted", role: "status" }, min + " تا " + max + " از " + number.format(total)),
+  return el("nav", { class: "pager", "aria-label": t("Pagination", "صفحه‌بندی") },
+    el("span", { class: "muted", role: "status" }, min + t(" to ", " تا ") + max + t(" of ", " از ") + number.format(total)),
     el("div", { class: "pager-actions" },
-      button("قبلی", { disabled: offset === 0, iconName: "back", action: () => change(Math.max(0, offset - limit)) }),
-      el("span", { class: "page-position" }, currentPage + " از " + pages),
-      button("بعدی", { disabled: offset + limit >= total, iconName: "forward", action: () => change(offset + limit) })));
+      button(t("Previous", "قبلی"), { disabled: offset === 0, iconName: "back", action: () => change(Math.max(0, offset - limit)) }),
+      el("span", { class: "page-position" }, currentPage + t(" of ", " از ") + pages),
+      button(t("Next", "بعدی"), { disabled: offset + limit >= total, iconName: "forward", action: () => change(offset + limit) })));
 }
 
 export function table(headers, rows, className = "") {
@@ -167,7 +167,7 @@ export function dialog(title, description, build, { variant = "", dismissBackdro
     window.setTimeout(() => modal.close(), 150);
   }
   panel.append(el("header", { class: "dialog-header" }, heading,
-    button("", { tone: "ghost", class: "dialog-close", iconName: "close", "aria-label": "بستن", action: dismiss })));
+    button("", { tone: "ghost", class: "dialog-close", iconName: "close", "aria-label": t("Close", "بستن"), action: dismiss })));
   if (description) {
     const hint = el("p", { class: "muted dialog-description", id: heading.id + "-description" }, description);
     modal.setAttribute("aria-describedby", hint.id);
@@ -192,12 +192,12 @@ export function dialog(title, description, build, { variant = "", dismissBackdro
   return modal;
 }
 
-export function editDialog(title, description, fields, action, label = "ذخیره", tone = "primary", options) {
+export function editDialog(title, description, fields, action, label = t("Save", "ذخیره"), tone = "primary", options) {
   return dialog(title, description, (close) => {
     const save = button(label, { tone, type: "submit" });
     const form = el("form", { class: "dialog-form" }, fields,
       el("p", { class: "form-error", role: "alert", hidden: true }),
-      el("footer", { class: "dialog-actions" }, button("انصراف", { action: close }), save));
+      el("footer", { class: "dialog-actions" }, button(t("Cancel", "انصراف"), { action: close }), save));
     form.addEventListener("submit", submitForm(form, async (data) => {
       await action(data);
       close();
