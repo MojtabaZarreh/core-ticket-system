@@ -12,7 +12,7 @@ function ticketLink(ticket) {
   return "#tickets/" + encodeURIComponent(ticket.uuid);
 }
 
-export function ticketRow(ticket) {
+function ticketRow(ticket) {
   const href = ticketLink(ticket);
   const title = el("a", { href, class: "ticket-link" }, el("strong", { dir: "auto" }, ticket.subject));
   const owner = ticket.user
@@ -42,7 +42,7 @@ function ticketFilters(filters) {
 }
 
 export function inbox(container, query, context) {
-  const { signal, user, navigate } = context;
+  const { signal, navigate } = context;
   const offset = Math.trunc(Math.max(0, Math.min(Number(query.get("offset")) || 0, 2_147_483_647)));
   const filters = {
     search: (query.get("search") || "").slice(0, 255),
@@ -65,12 +65,12 @@ export function inbox(container, query, context) {
     },
   });
   const form = el("form", { class: "filters" },
-    search, el("div", { class: "desktop-filters" }, ticketFilters(filters)), mobileFilter,
-    button(t("Apply", "اعمال فیلتر"), { type: "submit", tone: "primary", iconName: "search", class: "filter-submit", "aria-label": t("Apply", "اعمال فیلتر") }));
+    search, mobileFilter,
+    button(t("Search", "جست‌وجو"), { type: "submit", iconName: "search", class: "filter-submit" }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
-    navigate("tickets", { ...data, search: data.search.trim() });
+    navigate("tickets", { ...filters, search: data.search.trim() });
   });
   const chips = filterActive && el("div", { class: "filter-chips", "aria-label": t("Active filters", "فیلترهای فعال") },
     Object.entries(filters).filter(([, value]) => value).map(([key, value]) => {
@@ -81,16 +81,22 @@ export function inbox(container, query, context) {
       });
     }),
     button(t("Clear all", "پاک‌کردن همه"), { tone: "ghost", class: "clear-filters", action: () => navigate("tickets") }));
-  const scopeText = user.role === "superuser"
-    ? t("Internal tickets and connected services.", "تیکت‌های داخلی و سرویس‌های متصل در یک صف مرکزی.")
-    : t("Your departments and tickets without a department.", "تیکت‌های دپارتمان‌های شما و صف بدون دپارتمان.");
+  const groups = [
+    ["status", t("By status", "بر اساس وضعیت"), statuses],
+    ["priority", t("By priority", "بر اساس اولویت"), priorities],
+    ["origin", t("By source", "بر اساس منبع"), origins],
+  ];
+  const side = el("aside", { class: "list-filter" }, el("h2", {}, t("Filter", "فیلتر")),
+    groups.map(([key, title, options]) => el("section", {}, el("h3", {}, title),
+      Object.entries({ "": t("All", "همه"), ...options }).map(([value, name]) =>
+        el("a", { href: "#" + withQuery("tickets", { ...filters, [key]: value }),
+          "aria-current": filters[key] === value ? "true" : undefined }, name)))));
   container.append(
-    pageTitle(t("Inbox", "صندوق تیکت‌ها"), scopeText,
-      button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => { loadTickets(); } })),
-    el("section", { class: "surface inbox-surface", "aria-label": t("Tickets", "فهرست تیکت‌ها") },
-      el("header", { class: "section-heading" }, el("h2", {}, t("Tickets", "فهرست تیکت‌ها")), count),
-      form, chips, result),
-  );
+    pageTitle(t("Select ticket to view", "انتخاب تیکت برای مشاهده"), "",
+      button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loadTickets() })),
+    el("div", { class: "change-list" },
+      el("section", { class: "inbox-surface", "aria-label": t("Tickets", "تیکت‌ها") },
+        form, chips, result, count), side));
 
   let ticketsRequest = 0;
   async function loadTickets() {
