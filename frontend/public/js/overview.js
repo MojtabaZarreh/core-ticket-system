@@ -76,7 +76,7 @@ function recent(tickets) {
     el("a", { href: "#tickets" }, t("All tickets", "همه تیکت‌ها"))];
 }
 
-export function overview(view, { signal }, modules) {
+export function overview(view, { signal }) {
   const charts = el("div", { class: "charts" });
   const loaders = [];
   function panel(parent, url, render) {
@@ -98,10 +98,9 @@ export function overview(view, { signal }, modules) {
   }
   const recentTickets = el("aside", { class: "recent" });
   view.append(
-    el("div", { class: "report-title" }, el("h1", {}, t("Overview", "نمای کلی")),
+    el("div", { class: "report-title" }, el("h1", {}, t("Analytics", "گزارش‌ها")),
       button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loaders.forEach(load => load()) })),
-    el("div", { class: "dashboard" }, el("div", { class: "index-main" }, modules), recentTickets),
-    charts);
+    charts, recentTickets);
   panel(charts, "panel/ticket-activity", activity);
   panel(charts, "panel/ticket-summary", breakdown);
   panel(recentTickets, "tickets/?limit=6", recent);

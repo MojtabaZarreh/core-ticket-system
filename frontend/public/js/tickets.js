@@ -6,7 +6,7 @@ import {
 } from "./ui.js";
 
 const base = "/api/v1/tickets/";
-const pageSize = 15;
+
 
 function ticketLink(ticket) {
   return "#tickets/" + encodeURIComponent(ticket.uuid);
@@ -26,100 +26,154 @@ function ticketRow(ticket) {
     el("td", { class: "source-cell" }, el("span", { class: "source-label" + (ticket.support_service ? " source-external" : ""), dir: "auto" }, source)),
     el("td", { class: "column-priority" }, badge(ticket.priority, priorities, "priority")),
     el("td", { class: "status-cell" }, badge(ticket.status, statuses, "status")),
-    el("td", { class: "agent-cell" }, el("bdi", {}, ticket.assigned_agent || t("Unassigned", "تخصیص نیافته")),
-      el("small", { class: "agent-department muted", dir: "auto" }, ticket.assigned_department || t("No department", "بدون دپارتمان"))),
+    el("td", { class: "agent-cell" }, el("div", { class: "table-person" }, ticket.assigned_agent ? avatar(ticket.assigned_agent) : el("i", { class: "unassigned" }),
+        el("bdi", {}, ticket.assigned_agent || t("Unassigned", "تخصیص نیافته"))),
+      el("small", { class: "agent-department muted", dir: "auto" }, ticket.assigned_department || "")),
     el("td", { class: "column-date" }, el("time", { datetime: ticket.created_at }, formatDate(ticket.created_at))));
 }
 
 const origins = { native: t("Internal", "داخلی"), external: t("External service", "سرویس خارجی") };
 
-function ticketFilters(filters) {
-  return [
-    dropdown(t("Status", "وضعیت"), "status", [["", t("All statuses", "همه وضعیت‌ها")], ...Object.entries(statuses)], filters.status),
-    dropdown(t("Priority", "اولویت"), "priority", [["", t("All priorities", "همه اولویت‌ها")], ...Object.entries(priorities)], filters.priority),
-    dropdown(t("Source", "منبع"), "origin", [["", t("All sources", "همه منابع")], ...Object.entries(origins)], filters.origin),
+const assignments = {
+  mine: t("Assigned to me", "واگذارشده به من"),
+  assigned: t("Assigned", "دارای کارشناس"),
+  unassigned: t("Unassigned", "بدون کارشناس"),
+};
+const sorting = {
+  newest: t("Newest first", "جدیدترین"), oldest: t("Oldest first", "قدیمی‌ترین"),
+  priority: t("Highest priority", "بالاترین اولویت"), low_first: t("Lowest priority", "پایین‌ترین اولویت"),
+  subject: t("Subject A–Z", "موضوع صعودی"), subject_desc: t("Subject Z–A", "موضوع نزولی"),
+  status: t("Status A–Z", "وضعیت صعودی"), status_desc: t("Status Z–A", "وضعیت نزولی"),
+};
+const groups = [
+  ["status", t("Status", "وضعیت"), statuses],
+  ["priority", t("Priority", "اولویت"), priorities],
+  ["assignment", t("Agent", "کارشناس"), assignments],
+  ["origin", t("Source", "منبع"), origins],
+  ["sort", t("Sort", "ترتیب"), sorting],
+];
+
+function summaryPanel(signal, apply) {
+  const panel = el("section", { class: "metrics", "aria-label": t("All visible tickets", "همه تیکت‌های قابل مشاهده") });
+  const metrics = [
+    ["open", t("Open tickets", "تیکت‌های باز"), "ticket"],
+    ["in_progress", t("In progress", "در حال رسیدگی"), "clock"],
+    ["closed", t("Closed tickets", "تیکت‌های بسته"), "checks"],
   ];
+  async function load() {
+    panel.replaceChildren(loading());
+    try {
+      const { value } = await request("/api/v1/panel/ticket-summary", { signal });
+      if (signal.aborted) return;
+      const total = Object.values(value).reduce((a, b) => a + b, 0);
+      panel.replaceChildren(...metrics.map(([key, label, symbol]) => {
+        const count = value[key] || 0;
+        const percent = total ? Math.round(count * 100 / total) : 0;
+        return el("button", { type: "button", onclick: () => apply({ status: key }) },
+          el("span", {}, icon(symbol), label), el("strong", {}, number.format(count)),
+          el("small", {}, el("bdi", {}, number.format(percent) + t("%", "٪")), t("of all tickets", "از کل تیکت‌ها")));
+      }));
+    } catch (error) {
+      if (!signal.aborted) panel.replaceChildren(failure(error, load));
+    }
+  }
+  load();
+  return panel;
 }
 
 export function inbox(container, query, context) {
   const { signal, navigate } = context;
   const offset = Math.trunc(Math.max(0, Math.min(Number(query.get("offset")) || 0, 2_147_483_647)));
-  const filters = {
-    search: (query.get("search") || "").slice(0, 255),
-    status: Object.hasOwn(statuses, query.get("status")) ? query.get("status") : "",
-    priority: Object.hasOwn(priorities, query.get("priority")) ? query.get("priority") : "",
-    origin: ["native", "external"].includes(query.get("origin")) ? query.get("origin") : "",
-  };
-  const filterActive = Object.values(filters).some(Boolean);
+  const limit = [10, 25, 50, 100].includes(Number(query.get("limit"))) ? Number(query.get("limit")) : 10;
+  const filters = { search: (query.get("search") || "").slice(0, 255) };
+  for (const [key, , options] of groups) {
+    filters[key] = Object.hasOwn(options, query.get(key)) ? query.get(key) : "";
+  }
+  for (const key of ["created_from", "created_to"]) {
+    const date = query.get(key);
+    filters[key] = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+  }
+  const active = Object.entries(filters).filter(([, value]) => value);
   const result = el("div", { class: "table-body" }, loading());
-  const count = el("p", { class: "muted result-count" });
-  const search = field(t("Search", "جست‌وجو"), "search", { type: "search", placeholder: t("Search subject or full ticket ID", "عنوان یا شناسه کامل تیکت"), value: filters.search, maxlength: 255, enterkeyhint: "search" });
+  const search = field(t("Search", "جست‌وجو"), "search", { type: "search",
+    placeholder: t("Search ID, customer, subject…", "شناسه، درخواست‌دهنده یا موضوع…"), value: filters.search, maxlength: 255 });
   search.classList.add("filter-search");
-  search.prepend(icon("search"));
-  const filterCount = [filters.status, filters.priority, filters.origin].filter(Boolean).length;
-  const mobileFilter = button(t("Filters", "فیلترها") + (filterCount ? " (" + number.format(filterCount) + ")" : ""), {
-    iconName: "filter", class: "mobile-filter", action: () => {
-      editDialog(t("Filter tickets", "فیلتر تیکت‌ها"), "", ticketFilters(filters), (data) => {
-        navigate("tickets", { search: search.querySelector("input").value.trim(), ...Object.fromEntries(data) });
-      }, t("Apply", "اعمال فیلتر"), "primary", { variant: "dialog-sheet", dismissBackdrop: true });
-    },
-  });
-  const form = el("form", { class: "filters" },
-    search, mobileFilter,
-    button(t("Search", "جست‌وجو"), { type: "submit", iconName: "search", class: "filter-submit" }));
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    navigate("tickets", { ...filters, search: data.search.trim() });
-  });
-  const chips = filterActive && el("div", { class: "filter-chips", "aria-label": t("Active filters", "فیلترهای فعال") },
-    Object.entries(filters).filter(([, value]) => value).map(([key, value]) => {
-      const label = ({ status: statuses, priority: priorities, origin: origins })[key]?.[value] || value;
-      return button(label, {
-        tone: "ghost", class: "filter-chip", iconName: "close", "aria-label": t("Remove filter ", "حذف فیلتر ") + label,
-        action: () => navigate("tickets", { ...filters, [key]: "" }),
-      });
-    }),
-    button(t("Clear all", "پاک‌کردن همه"), { tone: "ghost", class: "clear-filters", action: () => navigate("tickets") }));
-  const groups = [
-    ["status", t("By status", "بر اساس وضعیت"), statuses],
-    ["priority", t("By priority", "بر اساس اولویت"), priorities],
-    ["origin", t("By source", "بر اساس منبع"), origins],
+  search.prepend(button("", { type: "submit", tone: "ghost", iconName: "search", class: "filter-submit", "aria-label": t("Search", "جست‌وجو") }));
+  const apply = values => navigate("tickets", { limit, ...values });
+  const update = changes => apply({ ...filters, search: search.querySelector("input").value.trim(), ...changes });
+  function selectFilters() {
+    return groups.map(([key, label, options]) =>
+      dropdown(label, key, [["", label], ...Object.entries(options)], filters[key]));
+  }
+  const dates = () => [
+    field(t("From (UTC)", "از تاریخ (UTC)"), "created_from", { type: "date", value: filters.created_from }),
+    field(t("Through (UTC)", "تا تاریخ (UTC)"), "created_to", { type: "date", value: filters.created_to }),
   ];
-  const side = el("aside", { class: "list-filter" }, el("h2", {}, t("Filter", "فیلتر")),
-    groups.map(([key, title, options]) => el("section", {}, el("h3", {}, title),
-      Object.entries({ "": t("All", "همه"), ...options }).map(([value, name]) =>
-        el("a", { href: "#" + withQuery("tickets", { ...filters, [key]: value }),
-          "aria-current": filters[key] === value ? "true" : undefined }, name)))));
-  container.append(
-    pageTitle(t("Ticket inbox", "صندوق تیکت‌ها"), "",
-      button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loadTickets() })),
-    el("div", { class: "change-list" },
-      el("section", { class: "inbox-surface", "aria-label": t("Tickets", "تیکت‌ها") },
-        form, chips, result, count), side));
+  function openFilters(mobile) {
+    editDialog(mobile ? t("Filters", "فیلترها") : t("Date range", "بازه زمانی"), "",
+      [...(mobile ? selectFilters() : []), ...dates()], data => {
+        const values = Object.fromEntries(data);
+        if (values.created_from && values.created_to && values.created_from > values.created_to) {
+          throw new Error(t("Start date must not follow end date.", "تاریخ شروع باید قبل از پایان یا برابر آن باشد."));
+        }
+        update(values);
+      }, t("Apply", "اعمال"), "primary", { variant: "dialog-sheet", dismissBackdrop: true });
+  }
+  const controls = selectFilters();
+  controls.splice(4, 0, button(t("Date range", "بازه زمانی"), { iconName: "calendar", action: () => openFilters(false) }));
+  const desktop = el("div", { class: "desktop-filters" }, controls);
+  desktop.addEventListener("change", event => update({ [event.target.name]: event.target.value }));
+  const form = el("form", { class: "filters" }, search, desktop,
+    button(t("Filters", "فیلترها"), { iconName: "filter", class: "mobile-filter", action: () => openFilters(true) }),
+    button("", { iconName: "refresh", title: t("Refresh", "به‌روزرسانی"), "aria-label": t("Refresh", "به‌روزرسانی"), action: () => update({}) }));
+  form.onsubmit = event => { event.preventDefault(); update({}); };
+  const clear = () => apply({});
+  const chips = active.length > 0 && el("div", { class: "filter-chips" },
+    active.map(([key, value]) => {
+      const group = groups.find(([id]) => id === key);
+      const prefix = key === "created_from" ? t("From ", "از ") : key === "created_to" ? t("To ", "تا ") : "";
+      const label = prefix + (group ? group[2][value] : value);
+      return button(label, { tone: "ghost", class: "filter-chip", iconName: "close",
+        "aria-label": t("Remove filter ", "حذف فیلتر ") + label, action: () => update({ [key]: "" }) });
+    }), button(t("Clear all", "پاک‌کردن همه"), { tone: "ghost", class: "clear-filters", action: clear }));
+  container.append(summaryPanel(signal, apply), el("section", { class: "inbox-surface" }, form, chips, result));
 
-  let ticketsRequest = 0;
   async function loadTickets() {
-    const generation = ++ticketsRequest;
     result.replaceChildren(loading());
     try {
-      const data = await request(withQuery(base, { ...filters, limit: pageSize, offset }), { signal });
-      if (signal.aborted || generation !== ticketsRequest) return;
+      const data = await request(withQuery(base, { ...filters, limit, offset }), { signal });
+      if (signal.aborted) return;
       if (offset > 0 && !data.value.length && data.total > 0) {
-        navigate("tickets", { ...filters, offset: Math.floor((data.total - 1) / pageSize) * pageSize });
+        apply({ ...filters, offset: Math.floor((data.total - 1) / limit) * limit });
         return;
       }
-      count.textContent = number.format(data.total) + t(data.total === 1 ? " ticket" : " tickets", " تیکت");
-      result.replaceChildren(data.value.length ? table(
-        [t("ID", "شناسه"), t("Subject", "موضوع"), t("Requester", "درخواست‌دهنده"), t("Source", "منبع"), t("Priority", "اولویت"), t("Status", "وضعیت"), t("Team / agent", "کارشناس / دپارتمان"), t("Created", "زمان ثبت")],
-        data.value.map(ticketRow), "ticket-table",
-      ) : state(t("No tickets found", "تیکتی پیدا نشد"), filterActive ? t("Try changing your filters.", "فیلترها را تغییر دهید تا نتایج بیشتری ببینید.") : t("This queue is empty.", "در این صف هنوز تیکتی ثبت نشده است."),
-        filterActive && button(t("Clear filters", "پاک‌کردن فیلترها"), { action: () => navigate("tickets") })),
-      );
-      const pagination = pager(data.total, pageSize, offset, (next) => navigate("tickets", { ...filters, offset: next }));
-      if (pagination) result.append(pagination);
+      if (!data.value.length) {
+        result.replaceChildren(state(t("No tickets found", "تیکتی پیدا نشد"), "",
+          active.length > 0 && button(t("Clear filters", "پاک‌کردن فیلترها"), { action: clear })));
+        return;
+      }
+      const grid = table([t("Ticket ID", "شناسه"), t("Subject", "موضوع"), t("Customer", "درخواست‌دهنده"),
+        t("Source", "منبع"), t("Priority", "اولویت"), t("Status", "وضعیت"), t("Assigned agent", "کارشناس"), t("Created", "زمان ثبت")],
+      data.value.map(ticketRow), "ticket-table");
+      const columns = [[1, "subject", "subject_desc"], [4, "low_first", "priority"],
+        [5, "status", "status_desc"], [7, "oldest", "newest"]];
+      const current = filters.sort || "newest";
+      for (const [column, asc, desc] of columns) {
+        const th = grid.querySelectorAll("th")[column];
+        if (current === asc || current === desc) th.setAttribute("aria-sort", current === asc ? "ascending" : "descending");
+        const next = current === asc || (column === 4 && current !== desc) ? desc : asc;
+        th.replaceChildren(button(th.textContent, { tone: "ghost", iconName: "sort", action: () => update({ sort: next }) }));
+      }
+      result.replaceChildren(grid);
+      const pagination = pager(data.total, limit, offset, next => apply({ ...filters, offset: next }));
+      if (pagination) {
+        const size = dropdown(t("Rows per page", "ردیف در صفحه"), "limit", [10, 25, 50, 100].map(n => [n, number.format(n)]), limit);
+        size.onchange = event => update({ limit: event.target.value });
+        pagination.lastChild.prepend(size);
+        result.append(pagination);
+      }
     } catch (error) {
-      if (!signal.aborted && generation === ticketsRequest) result.replaceChildren(failure(error, loadTickets));
+      if (!signal.aborted) result.replaceChildren(failure(error, loadTickets));
     }
   }
   loadTickets();

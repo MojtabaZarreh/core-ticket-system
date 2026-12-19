@@ -24,7 +24,7 @@ try {
   // The sidebar still works when browser storage is unavailable.
 }
 const items = [
-  ["overview", t("Home", "خانه"), "grid"],
+  ["overview", t("Analytics", "گزارش‌ها"), "grid"],
   ["tickets", t("Tickets", "تیکت‌ها"), "inbox"],
   ["departments", t("Departments", "دپارتمان‌ها"), "layers"],
   ["services", t("Services", "سرویس‌ها"), "link"],
@@ -39,8 +39,8 @@ function navigate(page, query = {}) {
 }
 
 function brand(link = false) {
-  return el(link ? "a" : "div", { class: "brand", href: link ? "#overview" : undefined },
-    icon("ticket"), t("Support desk", "میز پشتیبانی"));
+  return el(link ? "a" : "div", { class: "brand", href: link ? "#tickets" : undefined },
+    icon("ticket"), el("span", {}, t("Support", "پشتیبانی")));
 }
 
 function languageButton() {
@@ -62,7 +62,6 @@ document.addEventListener("input", event => {
 
 function closeDialogs() {
   for (const opened of document.querySelectorAll("dialog[open]")) opened.close();
-
 }
 
 function loginScreen(message = "") {
@@ -111,7 +110,7 @@ function userIdentity(user) {
 }
 
 function updateProfile() {
-  profile.textContent = session.user.full_name || session.user.username;
+  profile.replaceChildren(...userIdentity(session.user));
   profile.title = roleLabel(session.user.role);
 }
 
@@ -120,38 +119,53 @@ function updateUser(user) {
   updateProfile();
 }
 
-function modules(active) {
-  const groups = [
-    [t("Support", "پشتیبانی"), ["tickets", "departments", "services"]],
-    [t("Accounts and permissions", "حساب‌ها و دسترسی‌ها"), ["users", "account"]],
-  ];
-  const manage = session.user.role === "superuser";
-  return groups.map(([caption, keys]) => {
-    const rows = keys.filter(key => key !== "users" || manage).map(key => {
-      const [, title, symbol] = items.find(item => item[0] === key);
-      const href = "#" + key;
-      const add = manage && ["users", "departments", "services"].includes(key);
-      return el("li", {},
-        el("a", { href, title, "data-page": key, "aria-current": key === active ? "page" : undefined },
-          icon(symbol), title, icon("forward")),
-        add && el("a", { href: href + "?add=1", class: "add", "aria-label": t("Add", "افزودن") + " " + title },
-          icon("plus"), t("Add", "افزودن")));
+const queues = [
+  ["", t("All tickets", "همه تیکت‌ها")],
+  ["assignment=mine", t("Assigned to me", "واگذارشده به من")],
+  ["assignment=unassigned", t("Unassigned", "بدون کارشناس")],
+  ["priority=high", t("High priority", "اولویت بالا")],
+];
+
+function navLinks(id) {
+  const links = items.filter(([, , , restricted]) => !restricted || session.user.role === "superuser")
+    .map(([key, title, symbol]) => {
+      if (key !== "tickets") {
+        return el("a", { href: "#" + key, "data-page": key, title }, icon(symbol), el("span", {}, title));
+      }
+      return el("details", { open: true },
+        el("summary", { title }, icon("ticket"), el("span", {}, title), icon("down")),
+        el("div", { class: "queues" }, queues.map(([filter, label]) =>
+          el("a", { href: "#tickets" + (filter ? "?" + filter : ""), "data-page": key, "data-filter": filter }, label))));
     });
-    return el("section", { class: "module" }, el("h2", {}, caption), el("ul", {}, rows));
+  const nav = el("nav", { id, class: "desk-nav", "aria-label": t("Navigation", "ناوبری") }, links);
+  nav.addEventListener("click", event => {
+    if (event.target.closest("a")) mobileDrawer?.close();
+    if (event.target.closest("summary") && compactNav && id === "staff-navigation") {
+      event.preventDefault();
+      workspace.querySelector(".collapse-toggle").click();
+      nav.querySelector("details").open = true;
+    }
   });
+  return nav;
 }
 
-function navLinks(id, active) {
-  return el("nav", { id, "aria-label": t("Navigation", "ناوبری") },
-    el("a", { class: "home-link", href: "#overview", "data-page": "overview" }, items[0][1]),
-    modules(active));
+function markActive(nav, page, query) {
+  const selected = queues.find(([key]) => key && key === "assignment=" + query.get("assignment"))?.[0]
+    || (query.get("priority") === "high" ? "priority=high" : "");
+  for (const link of nav.querySelectorAll("a[data-page]")) {
+    if (link.dataset.page === page && (!link.hasAttribute("data-filter") || link.dataset.filter === selected)) {
+      link.setAttribute("aria-current", "page");
+    } else link.removeAttribute("aria-current");
+  }
+  if (page === "tickets") nav.querySelector("details").open = true;
 }
 
 function showMobileNav() {
   if (mobileDrawer?.open) return;
   const active = navigation.querySelector('[aria-current="page"]')?.dataset.page;
   mobileDrawer = dialog(t("Navigation", "منوی پنل"), "", () => {
-    const links = navLinks("mobile-navigation", active);
+    const links = navLinks("mobile-navigation");
+    markActive(links, active, new URLSearchParams(location.hash.split("?")[1]));
     return el("div", { class: "mobile-drawer-content" }, links,
       el("div", { class: "mobile-drawer-footer" }, el("div", { class: "profile-link" }, userIdentity(session.user)),
         button(t("Sign out", "خروج از حساب"), { tone: "ghost", iconName: "logout", action: () => { mobileDrawer.close(); logout(); } })));
@@ -162,7 +176,7 @@ function showMobileNav() {
 
 function createWorkspace() {
   navigation = navLinks("staff-navigation");
-  profile = el("bdi");
+  profile = el("a", { class: "profile-link", href: "#account" });
   const collapse = button("", { tone: "ghost", class: "collapse-toggle", iconName: "sidebar",
     action: () => {
       compactNav = !compactNav;
@@ -174,28 +188,19 @@ function createWorkspace() {
       }
     },
   });
-  const filter = el("input", { type: "search", placeholder: t("Start typing to filter…", "جست‌وجو در منو…"),
-    "aria-label": t("Filter navigation", "فیلتر منو") });
-  filter.oninput = () => {
-    for (const row of navigation.querySelectorAll("li")) {
-      row.hidden = !row.firstChild.textContent.toLowerCase().includes(filter.value.trim().toLowerCase());
-    }
-  };
-  const aside = el("aside", { class: "sidebar", id: "panel-sidebar" }, filter, navigation);
+  const aside = el("aside", { class: "sidebar", id: "panel-sidebar" },
+    el("div", { class: "side-head" }, brand(true), collapse), navigation,
+    el("div", { class: "side-foot" }, profile,
+      button("", { title: t("Sign out", "خروج"), "aria-label": t("Sign out", "خروج"), tone: "ghost", iconName: "logout", action: logout })));
   menu = button(t("Menu", "منو"), { tone: "ghost", class: "menu-toggle", "aria-expanded": "false", "aria-haspopup": "dialog",
     iconName: "menu", action: showMobileNav });
   topbarTitle = el("span", { class: "topbar-current" });
   main = el("main", { id: "workspace-content", class: "workspace-content", tabindex: "-1" });
   updateProfile();
-  const top = el("header", { class: "topbar" }, menu, brand(true),
-    el("div", { class: "tools" },
-      el("a", { href: "#account", class: "identity", "aria-label": items.at(-1)[1] }, icon("account"), profile),
-      languageButton(),
-      button(t("Sign out", "خروج"), { tone: "ghost", iconName: "logout", action: logout })));
-  const trail = el("nav", { class: "breadcrumbs" }, el("a", { href: "#overview" }, items[0][1]),
-    icon("forward"), topbarTitle);
-  workspace = el("div", { class: "workspace" }, top, trail,
-    el("div", { class: "workspace-main" }, aside, collapse, main));
+  const top = el("header", { class: "topbar" }, menu,
+    el("nav", { class: "breadcrumbs" }, el("a", { href: "#tickets" }, t("Dashboard", "داشبورد")), "/", topbarTitle),
+    languageButton());
+  workspace = el("div", { class: "workspace" }, aside, el("div", { class: "workspace-main" }, top, main));
   function writeCompactState() {
     workspace.classList.toggle("compact-nav", compactNav);
     const label = compactNav ? t("Expand sidebar", "باز کردن نوار کناری") : t("Collapse sidebar", "جمع کردن نوار کناری");
@@ -220,19 +225,15 @@ function renderRoute() {
   const question = hash.indexOf("?");
   const path = question < 0 ? hash : hash.slice(0, question);
   const query = new URLSearchParams(question < 0 ? "" : hash.slice(question + 1));
-  const [page = "tickets", ticketId] = (path || "overview").split("/");
+  const [page = "tickets", ticketId] = (path || "tickets").split("/");
   const route = items.find(([key]) => key === page);
   const allowed = route && (!route[3] || session.user.role === "superuser");
   const label = allowed ? route[1] : t("Requested page", "صفحهٔ درخواستی");
-  workspace.classList.toggle("index", page === "overview");
   topbarTitle.replaceChildren(...(ticketId && page === "tickets"
     ? [el("a", { href: inboxHref }, label), icon("forward"), t("Ticket details", "جزئیات تیکت")]
     : [label]));
   document.title = label + t(" — Support desk", " | میز پشتیبانی");
-  for (const link of navigation.querySelectorAll("a[data-page]")) {
-    if (link.dataset.page === page) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
+  markActive(navigation, page, query);
   const view = el("div", { class: "page-view" });
   main.replaceChildren(view);
   if (!allowed) {
@@ -243,7 +244,7 @@ function renderRoute() {
   const context = { ...session, signal: activeRoute.signal, query, navigate, updateUser, inboxHref };
   if (page === "overview") {
     inboxHref = "#overview";
-    overview(view, context, modules());
+    overview(view, context);
   } else if (page === "tickets" && ticketId) {
     let uuid;
     try {

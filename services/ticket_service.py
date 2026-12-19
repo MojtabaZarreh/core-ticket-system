@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,7 +79,11 @@ class TicketService:
         limit: int = 50, offset: int = 0,
         status: str | None = None, priority: str | None = None,
         origin: str | None = None, search: str | None = None,
+        assignment: str | None = None, created_from: date | None = None,
+        created_to: date | None = None, sort: str = "newest",
     ):
+        if created_from and created_to and created_from > created_to:
+            raise HTTPException(status_code=422, detail="Invalid date range")
         tickets, total = await TicketRepository.get_all_tickets(
             db=db,
             user=current_user,
@@ -88,6 +94,10 @@ class TicketService:
             priority=priority,
             origin=origin,
             search=search,
+            assignment=assignment,
+            created_from=created_from,
+            created_to=created_to,
+            sort=sort,
         )
         items = [
             {

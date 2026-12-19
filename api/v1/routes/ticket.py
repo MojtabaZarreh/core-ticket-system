@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, UploadFile, File, Form, Query, Response
@@ -46,6 +47,10 @@ async def get_all_tickets(
     priority: Literal["low", "medium", "high"] | None = None,
     origin: Literal["native", "external"] | None = None,
     search: str | None = Query(default=None, max_length=255, pattern=r"^[^\x00]*$"),
+    assignment: Literal["mine", "assigned", "unassigned"] | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+    sort: Literal["newest", "oldest", "priority", "subject", "status", "low_first", "subject_desc", "status_desc"] = "newest",
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(Role.ADMIN, Role.USER, Role.SUPERUSER)),
 ):
@@ -59,6 +64,10 @@ async def get_all_tickets(
         priority=priority,
         origin=origin,
         search=search,
+        assignment=assignment,
+        created_from=created_from,
+        created_to=created_to,
+        sort=sort,
     )
     response.headers["X-Total-Count"] = str(total)
     return tickets
