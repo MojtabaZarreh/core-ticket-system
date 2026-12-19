@@ -40,7 +40,7 @@ function navigate(page, query = {}) {
 
 function brand(link = false) {
   return el(link ? "a" : "div", { class: "brand", href: link ? "#overview" : undefined },
-    t("Ticket administration", "مدیریت تیکت‌ها"));
+    icon("ticket"), t("Support desk", "میز پشتیبانی"));
 }
 
 function languageButton() {
@@ -120,7 +120,7 @@ function updateUser(user) {
   updateProfile();
 }
 
-function modules(sidebar = false, active) {
+function modules(active) {
   const groups = [
     [t("Support", "پشتیبانی"), ["tickets", "departments", "services"]],
     [t("Accounts and permissions", "حساب‌ها و دسترسی‌ها"), ["users", "account"]],
@@ -130,15 +130,12 @@ function modules(sidebar = false, active) {
     const rows = keys.filter(key => key !== "users" || manage).map(key => {
       const [, title, symbol] = items.find(item => item[0] === key);
       const href = "#" + key;
-      const editable = key === "account" || (manage && key !== "tickets");
-      const action = editable ? t("Change", "ویرایش") : t("View", "مشاهده");
       const add = manage && ["users", "departments", "services"].includes(key);
       return el("li", {},
         el("a", { href, title, "data-page": key, "aria-current": key === active ? "page" : undefined },
-          sidebar && icon(symbol), title),
+          icon(symbol), title, icon("forward")),
         add && el("a", { href: href + "?add=1", class: "add", "aria-label": t("Add", "افزودن") + " " + title },
-          icon("plus"), t("Add", "افزودن")),
-        !sidebar && el("a", { href, class: "change" }, icon(editable ? "edit" : "forward"), action));
+          icon("plus"), t("Add", "افزودن")));
     });
     return el("section", { class: "module" }, el("h2", {}, caption), el("ul", {}, rows));
   });
@@ -147,7 +144,7 @@ function modules(sidebar = false, active) {
 function navLinks(id, active) {
   return el("nav", { id, "aria-label": t("Navigation", "ناوبری") },
     el("a", { class: "home-link", href: "#overview", "data-page": "overview" }, items[0][1]),
-    modules(true, active));
+    modules(active));
 }
 
 function showMobileNav() {
@@ -192,10 +189,9 @@ function createWorkspace() {
   updateProfile();
   const top = el("header", { class: "topbar" }, menu, brand(true),
     el("div", { class: "tools" },
-      el("span", { class: "welcome" }, t("Welcome, ", "خوش آمدید، "), profile),
-      el("a", { href: "#account" }, items.at(-1)[1]), "/",
-      languageButton(), "/",
-      button(t("Sign out", "خروج"), { tone: "ghost", action: logout })));
+      el("a", { href: "#account", class: "identity", "aria-label": items.at(-1)[1] }, icon("account"), profile),
+      languageButton(),
+      button(t("Sign out", "خروج"), { tone: "ghost", iconName: "logout", action: logout })));
   const trail = el("nav", { class: "breadcrumbs" }, el("a", { href: "#overview" }, items[0][1]),
     icon("forward"), topbarTitle);
   workspace = el("div", { class: "workspace" }, top, trail,

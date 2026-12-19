@@ -92,7 +92,7 @@ export function inbox(container, query, context) {
         el("a", { href: "#" + withQuery("tickets", { ...filters, [key]: value }),
           "aria-current": filters[key] === value ? "true" : undefined }, name)))));
   container.append(
-    pageTitle(t("Select ticket to view", "انتخاب تیکت برای مشاهده"), "",
+    pageTitle(t("Ticket inbox", "صندوق تیکت‌ها"), "",
       button(t("Refresh", "به‌روزرسانی"), { iconName: "refresh", action: () => loadTickets() })),
     el("div", { class: "change-list" },
       el("section", { class: "inbox-surface", "aria-label": t("Tickets", "تیکت‌ها") },
