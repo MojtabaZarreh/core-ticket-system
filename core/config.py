@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     PANEL_SECURE_COOKIES: bool = False
     
     model_config = SettingsConfigDict(
-        env_file=".env"
+        env_file=".env", dotenv_filtering="only_existing"
     )
         
 settings = Settings()

@@ -24,10 +24,30 @@ async def promote_admin(username: str) -> bool:
         await engine.dispose()
 
 
+async def existing_staff() -> int | None:
+    try:
+        async with AsyncSessionLocal() as db:
+            if await UserRepository.has_admin(db, active_only=True):
+                print("An active admin or superuser already exists. No accounts changed.")
+                return 0
+            if await UserRepository.has_admin(db):
+                print("All staff accounts are inactive. Recover an existing account first.", file=sys.stderr)
+                return 1
+            return None
+    finally:
+        await engine.dispose()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create or promote a ticket superuser.")
-    parser.add_argument("--promote-admin", metavar="USERNAME", help="Promote an existing active admin.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--if-needed", action="store_true", help="Skip setup if staff can already sign in.")
+    mode.add_argument("--promote-admin", metavar="USERNAME", help="Promote an existing active admin.")
     args = parser.parse_args()
+    if args.if_needed:
+        status = asyncio.run(existing_staff())
+        if status is not None:
+            return status
     if args.promote_admin is not None:
         if not asyncio.run(promote_admin(args.promote_admin)):
             print("No active admin found for that username.", file=sys.stderr)
