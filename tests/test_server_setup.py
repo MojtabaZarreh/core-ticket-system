@@ -10,19 +10,27 @@ from dotenv import dotenv_values
 import create_superuser
 
 
-@pytest.mark.skipif(os.name != "posix", reason="Linux server installer")
-def test_setup_preserves_credentials_and_waits_for_services(tmp_path):
+@pytest.mark.skipif(os.name != "posix", reason="The Docker test double uses a POSIX shell")
+@pytest.mark.parametrize("installer", ["setup.sh", "setup.ps1"])
+def test_setup_preserves_credentials_and_waits_for_services(tmp_path, installer):
+    windows = installer == "setup.ps1"
+    if windows and not shutil.which("pwsh"):
+        pytest.skip("PowerShell is not installed")
+    tmp_path = tmp_path / "ticket project"
+    tmp_path.mkdir()
     root = Path(__file__).resolve().parents[1]
-    for name in ("setup.sh", ".env.example"):
+    for name in (installer, ".env.example"):
         shutil.copy(root / name, tmp_path)
     docker = tmp_path / "docker"
     docker.write_text(
         '#!/bin/sh\necho "$*" >> calls\n'
+        'if [ "$1" = info ]; then echo linux; fi\n'
         'if [ "$2" = up ] && [ -f fail ]; then exit 1; fi\n'
     )
     docker.chmod(0o700)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}")
-    command = ["sh", str(tmp_path / "setup.sh")]
+    command = ["pwsh", "-NoProfile", "-File"] if windows else ["sh"]
+    command.append(str(tmp_path / installer))
     first = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
     config = tmp_path / ".env"
     settings = dotenv_values(config)
@@ -40,10 +48,16 @@ def test_setup_preserves_credentials_and_waits_for_services(tmp_path):
     ]
     original = config.read_bytes()
     (tmp_path / "fail").touch()
-    again = subprocess.run(command + ["--no-build"], env=env, capture_output=True)
+    retry = command + (["-NoBuild"] if windows else ["--no-build"])
+    again = subprocess.run(retry, env=env, capture_output=True)
     assert again.returncode != 0
     assert config.read_bytes() == original
     assert calls.read_text().splitlines()[-1].startswith("compose up --no-build")
+    (tmp_path / "fail").unlink()
+    subprocess.run(retry, env=env, capture_output=True, check=True)
+    assert config.read_bytes() == original
+    assert calls.read_text().splitlines()[-1] == "compose exec app python -m create_superuser --if-needed"
+    assert not list(tmp_path.glob(".env.setup.*"))
 
 
 @pytest.mark.parametrize("checks, expected", [([True], 0), ([False, True], 1)])
