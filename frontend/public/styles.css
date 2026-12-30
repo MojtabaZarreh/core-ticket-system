@@ -1,30 +1,14 @@
-/* rastikerdar/shabnam-font @ 5283d80, Without-Latin. See fonts/OFL-Shabnam.txt. */
+/* Estedad by Amin Abedi (cec9850). See fonts/OFL-Estedad.txt. */
 @font-face {
-  font-family: Shabnam;
-  src: url("./fonts/Shabnam-WOL.woff2") format("woff2");
+  font-family: Estedad;
+  src: url("./fonts/Estedad-Variable.woff2") format("woff2");
   font-display: swap;
-  font-weight: 400;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
-}
-
-@font-face {
-  font-family: Shabnam;
-  src: url("./fonts/Shabnam-Medium-WOL.woff2") format("woff2");
-  font-display: swap;
-  font-weight: 500;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
-}
-
-@font-face {
-  font-family: Shabnam;
-  src: url("./fonts/Shabnam-Bold-WOL.woff2") format("woff2");
-  font-display: swap;
-  font-weight: 700;
+  font-weight: 100 900;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 :root {
-  font: 400 14px/1.75 Shabnam, "Vazirmatn Variable", Tahoma, sans-serif;
+  font: 400 14px/1.75 Estedad, "Vazirmatn Variable", Tahoma, sans-serif;
   color: #191919;
   background: #fff;
   --text: #191919;
@@ -206,9 +190,28 @@ select { padding-inline-end: 8px; }
 .ticket-facts dd { font-size: 13px; overflow-wrap: anywhere; text-align: end; }
 .ticket-id { margin-top: 11px; display: grid; font-size: 12px; gap: 4px; }
 
-.profile { max-width: 700px; }
-.profile-header { display: flex; align-items: center; gap: 11px; padding: 16px 17px; border-bottom: 1px solid var(--border); }
-.profile-header .avatar { width: 42px; height: 42px; flex-basis: 42px; }
+.account-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.account-layout > * { min-width: 0; }
+.account-identity { display: grid; justify-items: center; gap: 5px; padding: 24px 16px 19px; border-bottom: 1px solid var(--border); text-align: center; overflow-wrap: anywhere; }
+.account-identity .avatar { width: 58px; height: 58px; flex-basis: 58px; font-size: 24px; border-radius: 12px; margin-bottom: 5px; }
+.account-identity .badge { margin-top: 5px; }
+.account-facts { padding: 5px 16px; }
+.account-facts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; padding-block: 10px; border-bottom: 1px solid #eee; }
+.account-facts > div:last-child { border-bottom: 0; }
+.account-facts dt { color: var(--muted); font-size: 12px; }
+.account-facts dd { min-width: 0; text-align: end; overflow-wrap: anywhere; font-size: 13px; }
+.account-security { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-top: 1px solid var(--border); background: #fafafa; border-radius: 0 0 var(--radius) var(--radius); }
+.account-security > .icon { flex-shrink: 0; margin-top: 4px; color: var(--muted); }
+.account-security p { font-size: 12px; margin-top: 3px; }
+.account-security .button { margin-top: 5px; padding-inline: 0; min-height: 28px; }
+.fixed-role { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--small-radius); background: #fafafa; }
+.fixed-role > span:first-child { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.member-departments { display: grid; gap: 5px; }
+.member-departments li { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.member-departments .icon { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
+@media (max-width: 1100px) {
+  .account-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .account-form, .dialog-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .account-form { padding: 16px 17px; }
 body:has(dialog[open]) { overflow: hidden; }
@@ -233,7 +236,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 7px; grid-column: 1 / -1; border-top: 1px solid #edf0f5; margin-top: 5px; padding-top: 11px; }
 .key-value + .dialog-actions { margin-top: 12px; }
 .option-picker { grid-column: 1 / -1; display: grid; gap: 5px; }
-.picker-controls { display: flex; align-items: center; gap: 5px; }
+.picker-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .picker-controls small { margin-inline-end: auto; }
 .picker-controls .button { min-height: 31px; padding: 3px 8px; font-size: 12px; }
 .dialog.nav-drawer {

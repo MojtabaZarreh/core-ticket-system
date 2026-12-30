@@ -89,7 +89,7 @@ function loginScreen(message = "") {
   }));
   const card = el("section", { class: "login-card" }, el("header", {}, brand(), languageButton()),
     el("div", { class: "login-heading" }, el("h1", {}, t("Sign in", "ورود به پنل")),
-      el("p", { class: "muted" }, t("Use your administrator or superuser account.", "با حساب ادمین یا سوپریوزر وارد شوید."))), form);
+      el("p", { class: "muted" }, t("Use your specialist or superuser account.", "با حساب کارشناس یا سوپریوزر وارد شوید."))), form);
   app.replaceChildren(el("main", { class: "login-layout" }, card));
   user.querySelector("input").focus();
 }

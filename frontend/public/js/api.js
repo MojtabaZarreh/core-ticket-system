@@ -17,7 +17,7 @@ const errorsByStatus = {
 };
 const knownErrors = {
   "Invalid credentials": t("Incorrect username or password.", "نام کاربری یا رمز عبور درست نیست."),
-  "Staff account required": t("Only administrators and superusers can sign in.", "ورود به این پنل فقط برای ادمین و سوپریوزر امکان‌پذیر است."),
+  "Staff account required": t("Only specialists and superusers can sign in.", "ورود به این پنل فقط برای کارشناس و سوپریوزر امکان‌پذیر است."),
   "Ticket not found": t("Ticket missing or outside your access scope.", "تیکت پیدا نشد یا در محدودهٔ دسترسی شما نیست."),
   "Ticket is closed": t("This ticket is closed.", "این تیکت بسته شده است."),
   "User not found": t("User not found.", "کاربر پیدا نشد."),

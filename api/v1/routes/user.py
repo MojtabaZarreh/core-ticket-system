@@ -3,14 +3,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.rate_limit import limit_attempts
 from database.base import get_db
 from dependencies.pagination import PageLimit, PageOffset
-from schemas.user import UserCreateSchema, UserResponseSchema, UserUpdateSchema, UserUpdateResponseSchema, UserCreateResponseSchema, VerifyEmailSchema
+from schemas.user import UserCreateSchema, UserResponseSchema, UserDirectorySchema, UserUpdateSchema, UserUpdateResponseSchema, UserCreateResponseSchema, VerifyEmailSchema
 from services.user_service import UserService
 from dependencies.permissions import require_roles
 from models.user import Role
 
 router = APIRouter(tags=["users"])
 
-@router.get("/", response_model=list[UserResponseSchema])
+@router.get("/", response_model=list[UserDirectorySchema])
 async def get_all_users(
     response: Response,
     limit: PageLimit = 50,

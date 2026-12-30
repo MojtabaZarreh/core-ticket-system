@@ -13,6 +13,22 @@ class DepartmentRepository:
         return list(departments.all()), total or 0
     
     @staticmethod
+    async def get_user_departments(db: AsyncSession, user_ids: list[int]) -> dict[int, list[Department]]:
+        if not user_ids:
+            return {}
+        stmt = (
+            select(UserDepartment.user_id, Department)
+            .join(Department, Department.id == UserDepartment.department_id)
+            .where(UserDepartment.user_id.in_(user_ids))
+            .order_by(Department.name, Department.id)
+        )
+        result = await db.execute(stmt)
+        departments: dict[int, list[Department]] = {}
+        for user_id, department in result:
+            departments.setdefault(user_id, []).append(department)
+        return departments
+
+    @staticmethod
     async def get_department_by_id(db: AsyncSession, department_id: int) -> Department | None:
         return await db.get(Department, department_id)
 
