@@ -76,12 +76,13 @@ async def create_external_ticket(
     service: CurrentService,
     db: Database,
     subject: Annotated[str | None, Form(min_length=1, max_length=255)] = None,
+    assigned_department_id: Annotated[int | None, Form(gt=0, le=2_147_483_647)] = None,
     content: MessageContent = None,
     priority: Annotated[Literal["low", "medium", "high"], Form()] = "low",
     files: Attachments = None,
 ) -> Ticket:
     data = await _validate_ticket_payload(
-        request, ExternalTicketCreateSchema, {"subject": subject, "content": content, "priority": priority}
+        request, ExternalTicketCreateSchema, {"subject": subject, "content": content, "priority": priority, "assigned_department_id": assigned_department_id}
     )
     return await TicketService.create_external_ticket(
         db=db,

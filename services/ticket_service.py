@@ -38,6 +38,10 @@ class TicketService:
         external_user_id: str,
         files: list[UploadFile] | None = None,
     ) -> Ticket:
+        department = await DepartmentRepository.get_department_by_id(db, data.assigned_department_id)
+        if department is None: 
+            raise HTTPException(status_code=404, detail="Department not found")
+        
         ticket_data = data.model_dump()
         ticket_data.update(
             user_id=None,

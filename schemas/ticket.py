@@ -30,8 +30,8 @@ class TicketCreateSchema(BaseModel):
         
 class ExternalTicketCreateSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     subject: str = Field(min_length=1, max_length=255)
+    assigned_department_id: int = Field(gt=0, le=2_147_483_647)
     content: str = Field(min_length=1, max_length=3000)
     priority: Literal["low", "medium", "high"] = "low"
 
