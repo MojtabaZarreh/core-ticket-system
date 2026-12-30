@@ -2,7 +2,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from repositories.user_repository import UserRepository
-from schemas.user import UserCreateSchema, UserUpdateSchema
+from schemas.user import UserCreateSchema, UserDirectorySchema, UserDepartmentSummary, UserUpdateSchema
 from models.user import Role
 from fastapi import HTTPException
 from repositories.department_repository import DepartmentRepository
@@ -53,7 +53,14 @@ class UserService:
 
     @staticmethod
     async def get_all_users(db: AsyncSession, limit: int, offset: int):
-        return await UserRepository.get_all_users(db=db, limit=limit, offset=offset)
+        users, total = await UserRepository.get_all_users(db=db, limit=limit, offset=offset)
+        departments = await DepartmentRepository.get_user_departments(db=db, user_ids=[user.id for user in users])
+        return [
+            UserDirectorySchema.model_validate(user).model_copy(update={
+                "departments": [UserDepartmentSummary.model_validate(department) for department in departments.get(user.id, [])]
+            })
+            for user in users
+        ], total
     
     @staticmethod
     async def update_user(db: AsyncSession, data: UserUpdateSchema, user_uuid: str):

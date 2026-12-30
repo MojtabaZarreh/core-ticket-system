@@ -1,7 +1,7 @@
 import { t } from "./locale.js";
 import { request, withQuery } from "./api.js";
 import {
-  avatar, badge, button, dialog, dropdown, editDialog, el, failure, field, loading, notify,
+  avatar, badge, button, dialog, editDialog, el, failure, field, icon, loading, notify,
   number, pageTitle, pager, roles, state, submitForm, table,
 } from "./ui.js";
 
@@ -89,7 +89,7 @@ function optionPicker(path, label, name, caption) {
 }
 
 function accountFields(user, create = false) {
-  return [
+  const fields = [
     field(t("Full name", "نام کامل"), "full_name", { value: user.full_name, maxlength: 100, autocomplete: "name", dir: "auto" }),
     field(t("Username", "نام کاربری"), "username", { value: user.username, maxlength: 50, required: true, autocomplete: "username", dir: "ltr" }),
     field(t("Email", "ایمیل"), "email", { type: "email", value: user.email, maxlength: 100, required: true, autocomplete: "email", dir: "ltr" }),
@@ -97,6 +97,8 @@ function accountFields(user, create = false) {
     field(create ? t("Password", "رمز عبور") : t("New password", "رمز عبور جدید"), "password", { type: "password", maxlength: 1024, dir: "ltr",
       required: create, autocomplete: "new-password", placeholder: create ? "" : t("Leave blank to keep current password", "در صورت نیاز به تغییر وارد کنید") }),
   ];
+  fields[fields.length - 1].classList.add("form-span");
+  return fields;
 }
 
 function accountPayload(form) {
@@ -107,22 +109,16 @@ function accountPayload(form) {
 
 export function users(container, context) {
   function create(reload) {
-    const accountRole = dropdown(t("Role", "نقش"), "role", Object.entries(roles).filter(([role]) => role !== "superuser"), "user");
-    const roleInput = accountRole.querySelector("select");
-    const department = el("div", { class: "form-span", hidden: true });
-    roleInput.addEventListener("change", () => {
-      department.hidden = roleInput.value !== "admin";
-      if (department.hidden) department.replaceChildren();
-      else department.replaceChildren(optionPicker(departmentsPath, t("Admin department", "دپارتمان ادمین"), "department_id",
-        (item) => item.name + " (" + (item.is_active ? t("Active", "فعال") : t("Inactive", "غیرفعال")) + ")"));
-    });
-    editDialog(t("Create user", "ایجاد کاربر"), t("Enter login details and choose a role.", "اطلاعات ورود و نقش کاربر را ثبت کنید."), [...accountFields({}, true), accountRole, department], async (form) => {
-      const data = accountPayload(form);
-      if (data.department_id) data.department_id = Number(data.department_id);
+    const accountRole = el("div", { class: "fixed-role form-span" },
+      el("span", {}, icon("account"), t("Role", "نقش")), badge("admin", roles, "role"));
+    const department = optionPicker(departmentsPath, t("Department", "دپارتمان"), "department_id",
+      (item) => item.name + (item.is_active ? "" : " (" + t("Inactive", "غیرفعال") + ")"));
+    editDialog(t("Create specialist", "ایجاد کارشناس"), t("Enter the login details and select a department.", "اطلاعات ورود را ثبت کنید و دپارتمان کارشناس را انتخاب کنید."), [...accountFields({}, true), accountRole, department], async (form) => {
+      const data = { ...accountPayload(form), role: "admin", department_id: Number(form.get("department_id")) };
       await request(usersPath, { method: "POST", data });
-      notify(t("User created.", "کاربر ایجاد شد."));
+      notify(t("Specialist created.", "کارشناس ایجاد شد."));
       reload();
-    }, t("Create user", "ایجاد کاربر"));
+    }, t("Create specialist", "ایجاد کارشناس"));
   }
 
   function edit(user, reload) {
@@ -145,14 +141,19 @@ export function users(container, context) {
   directory(container, {
     heading: t("Users", "کاربران"), description: t("Manage staff and customer access.", "مدیریت حساب‌ها و دسترسی کارکنان و مشتریان."),
     page: "users", path: usersPath,
-    create, createLabel: t("New user", "کاربر جدید"), listLabel: t("All users", "فهرست کاربران"), emptyTitle: t("No users found", "کاربری پیدا نشد"),
-    columns: [t("User", "کاربر"), t("ID", "شناسه"), t("Contact", "راه تماس"), t("Role", "نقش"), t("Status", "وضعیت"), t("Actions", "عملیات")],
+    create, createLabel: t("New specialist", "کارشناس جدید"), listLabel: t("All users", "فهرست کاربران"), emptyTitle: t("No users found", "کاربری پیدا نشد"),
+    columns: [t("User", "کاربر"), t("ID", "شناسه"), t("Contact", "راه تماس"), t("Role", "نقش"), t("Department", "دپارتمان"), t("Status", "وضعیت"), t("Actions", "عملیات")],
     row: (user, reload) => el("tr", {},
       el("td", {}, el("div", { class: "identity-cell" }, avatar(user.full_name || user.username), el("div", {},
         el("strong", { dir: "auto" }, user.full_name || user.username), el("small", { class: "muted", dir: "ltr" }, user.username)))),
       el("td", {}, number.format(user.id)),
       el("td", {}, el("div", { class: "contact-cell", dir: "ltr" }, el("span", {}, user.email), el("small", { class: "muted" }, user.phone))),
       el("td", {}, badge(user.role, roles, "role")),
+      el("td", {}, user.departments?.length
+        ? el("ul", { class: "member-departments" }, user.departments.map((department) =>
+          el("li", { dir: "auto" }, icon("layers"), el("span", {}, department.name),
+            !department.is_active && el("small", { class: "muted" }, t("(Inactive)", "(غیرفعال)")))))
+        : el("span", { class: "muted" }, "—")),
       el("td", {}, activeBadge(user.is_active)),
       el("td", {}, rowActions(
         button(t("Edit", "ویرایش"), { iconName: "edit", tone: "ghost", action: () => edit(user, reload) }),
@@ -262,19 +263,39 @@ export function services(container, context) {
 }
 
 export function account(container, context) {
+  const summary = el("aside", { class: "surface account-summary", "aria-label": t("Account overview", "خلاصه حساب") });
+  function renderSummary(user) {
+    const name = user.full_name || user.username;
+    const fact = (label, value) => el("div", {}, el("dt", {}, label), el("dd", {}, value));
+    summary.replaceChildren(
+      el("header", { class: "account-identity" }, avatar(name),
+        el("h2", { dir: "auto" }, name), el("small", { class: "muted", dir: "ltr" }, user.username),
+        badge(user.role, roles, "role")),
+      el("dl", { class: "account-facts" },
+        fact(t("Account status", "وضعیت حساب"), activeBadge(user.is_active)),
+        fact(t("Account ID", "شناسه حساب"), number.format(user.id)),
+        fact(t("Email", "ایمیل"), el("bdi", { dir: "ltr" }, user.email)),
+        fact(t("Phone number", "شماره تلفن"), el("bdi", { dir: "ltr" }, user.phone))),
+      el("div", { class: "account-security" }, icon("key"),
+        el("div", {}, el("strong", {}, t("Password", "رمز عبور")),
+          el("p", { class: "muted" }, t("Leave the password field empty to keep your current password.", "برای حفظ رمز عبور فعلی، فیلد رمز عبور جدید را خالی بگذارید.")),
+          button(t("Change password", "تغییر رمز عبور"), { tone: "ghost", action: () => form.elements.password.focus() }))));
+  }
   const error = el("p", { class: "form-error", role: "alert", hidden: true });
   const form = el("form", { class: "account-form" }, accountFields(context.user), error,
     el("footer", { class: "dialog-actions form-span" }, button(t("Save changes", "ذخیره تغییرات"), { iconName: "check", tone: "primary", type: "submit" })));
   form.addEventListener("submit", submitForm(form, async (data) => {
     const { value } = await request(usersPath + encodeURIComponent(context.user.uuid), { method: "PATCH", data: accountPayload(data) });
     context.updateUser(value.data);
+    renderSummary(value.data);
     form.elements.password.value = "";
     delete form.dataset.dirty;
     notify(t("Account updated.", "اطلاعات حساب ذخیره شد."));
   }));
+  renderSummary(context.user);
   container.append(pageTitle(t("My account", "حساب من"), t("Manage your profile and password.", "اطلاعات حساب و رمز عبور خود را مدیریت کنید.")),
-    el("section", { class: "surface profile" },
-      el("header", { class: "profile-header" }, avatar(context.user.full_name || context.user.username),
-        el("div", {}, el("h2", { dir: "auto" }, context.user.full_name || context.user.username),
-          badge(context.user.role, roles, "role"))), form));
+    el("div", { class: "account-layout" },
+      el("section", { class: "surface profile" },
+        el("header", { class: "section-heading" }, el("h2", {}, icon("edit"), t("Profile details", "اطلاعات پروفایل"))), form),
+      summary));
 }

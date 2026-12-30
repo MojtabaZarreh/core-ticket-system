@@ -36,10 +36,11 @@ async def test_create_ticket_service():
 @pytest.mark.asyncio
 async def test_external_ticket_and_initial_message_use_the_external_owner():
     db = AsyncMock()
-    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order")
+    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order", assigned_department_id=2)
     ticket = SimpleNamespace(id=12)
 
     with (
+        patch("services.ticket_service.DepartmentRepository.get_department_by_id", return_value=object()),
         patch("services.ticket_service.TicketRepository.create_ticket", new_callable=AsyncMock) as create_ticket,
         patch("services.ticket_service.MessageRepository.create_message", new_callable=AsyncMock) as create_message,
     ):
@@ -54,6 +55,7 @@ async def test_external_ticket_and_initial_message_use_the_external_owner():
             "subject": "Order",
             "content": "Please check my order",
             "priority": "low",
+            "assigned_department_id": 2,
             "user_id": None,
             "support_service_id": 3,
             "external_user_id": "42",
@@ -75,9 +77,10 @@ async def test_external_ticket_and_initial_message_use_the_external_owner():
 @pytest.mark.asyncio
 async def test_external_ticket_rolls_back_if_its_initial_message_cannot_be_saved():
     db = AsyncMock()
-    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order")
+    data = ExternalTicketCreateSchema(subject="Order", content="Please check my order", assigned_department_id=2)
 
     with (
+        patch("services.ticket_service.DepartmentRepository.get_department_by_id", return_value=object()),
         patch(
             "services.ticket_service.TicketRepository.create_ticket",
             new_callable=AsyncMock,

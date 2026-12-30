@@ -6,7 +6,7 @@ const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", h
 
 export const statuses = { open: t("Open", "باز"), in_progress: t("In progress", "در حال رسیدگی"), resolved: t("Resolved", "حل‌شده"), closed: t("Closed", "بسته") };
 export const priorities = { low: t("Low", "کم"), medium: t("Medium", "متوسط"), high: t("High", "زیاد") };
-export const roles = { user: t("User", "کاربر"), agent: t("Agent", "کارشناس"), admin: t("Admin", "ادمین"), superuser: t("Superuser", "سوپریوزر") };
+export const roles = { user: t("User", "کاربر"), agent: t("Agent", "کارشناس"), admin: t("Specialist", "کارشناس"), superuser: t("Superuser", "سوپریوزر") };
 
 export function el(tag, attrs = {}, ...children) {
   const element = document.createElement(tag);

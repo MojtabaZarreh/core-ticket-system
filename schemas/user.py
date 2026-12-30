@@ -38,6 +38,18 @@ class UserResponseSchema(BaseModel):
     
     model_config = ConfigDict(from_attributes=True)
     
+class UserDepartmentSummary(BaseModel):
+    id: int
+    name: str
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserDirectorySchema(UserResponseSchema):
+    departments: list[UserDepartmentSummary] = Field(default_factory=list)
+
+
 class UserUpdateSchema(BaseModel):
     username: str | None = Field(default=None, min_length=1, max_length=50)
     email: str | None = Field(default=None, min_length=1, max_length=100)
